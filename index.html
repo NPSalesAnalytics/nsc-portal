@@ -194,11 +194,13 @@ td{padding:11px 16px;border-bottom:1px solid var(--border);vertical-align:middle
 .pcard{display:flex;flex-direction:column;gap:12px;padding:14px;border:1px solid var(--border);border-radius:14px;background:#fff;box-shadow:var(--shadow);cursor:pointer;transition:border-color .15s,background .15s}
 .pcard:hover,.pcard:focus-visible{border-color:#C7D2FE;background:#FAFBFF;outline:none}
 .pcard .top,.pcard .bot{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0}
-.pcard .pill{border:1px solid #C7D2FE;background:#F5F7FF;color:var(--primary-ink);font-size:12px;font-weight:500;padding:3px 10px;border-radius:999px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.pcard .pill{border:1px solid var(--border-strong);background:#F8FAFC;color:var(--text);font-size:12px;font-weight:500;padding:3px 10px;border-radius:999px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .pcard .person{min-width:0}
 .pcard .pill{flex:none;max-width:45%}
-.pcard .dep{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:12.5px;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.pcard .dep .ic{width:14px;height:14px;flex:none}
+.pcard .info{display:grid;grid-template-columns:64px minmax(0,1fr);gap:8px 12px;margin:0;padding:12px 0;border-top:1px solid var(--border);border-bottom:1px solid var(--border);font-size:13px}
+.pcard .info dt{color:var(--muted)}
+.pcard .info dd{margin:0;color:var(--text);font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pcard .bot{justify-content:flex-end}
 .pcard .more{flex:none;display:inline-flex;align-items:center;gap:2px;color:var(--primary);font-size:13px;font-weight:500}
 .pcard .more .ic{width:16px;height:16px}
 .person > div{min-width:0}
@@ -933,7 +935,8 @@ function table(items, q) {
     const av = avatarOf(p.nama);
     return `<div class="pcard" data-id="${esc(p.idKaryawan)}" tabindex="0" role="button" aria-label="Lihat detail ${esc(p.nama)}">
       <div class="top"><div class="person"><span class="avatar" style="background:${av.bg};color:${av.fg}">${esc(av.txt)}</span><div><b>${esc(p.nama)}</b><small>ID ${esc(p.idKaryawan)}</small></div></div><span class="pill">${esc(p.jabatan)}</span></div>
-      <div class="bot"><span class="dep">${ic('pin')}${esc(p.depot)}</span><span class="more">Lihat selengkapnya${ic('chevronRight')}</span></div></div>`;
+      <dl class="info"><dt>Depot</dt><dd>${esc(p.depot)}</dd><dt>Gender</dt><dd>${esc(p.gender)}</dd><dt>Email</dt><dd>${esc(p.email || '—')}</dd></dl>
+      <div class="bot"><span class="more">Lihat selengkapnya${ic('chevronRight')}</span></div></div>`;
   }).join('');
   return `<div class="table-wrap"><table class="list-table">${cols}<thead>${head}</thead><tbody>${body}</tbody></table></div><div class="cards">${cards}</div>`;
 }
