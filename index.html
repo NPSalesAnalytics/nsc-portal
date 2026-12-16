@@ -103,10 +103,7 @@ b,strong{font-weight:600}
 .stat .top{display:flex;justify-content:space-between;align-items:center;color:var(--muted);font-size:12.5px;font-weight:500}
 .stat .badge{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;border:1px solid var(--border);background:#fff}
 .stat .badge .ic{width:16px;height:16px}
-.stat .value{font-size:26px;font-weight:600;margin:6px 0 2px;letter-spacing:-.01em}
-.stat small{color:var(--muted);font-size:12px}
-.bar{height:4px;border-radius:4px;background:#EEF0F5;margin-top:10px;overflow:hidden}
-.bar i{display:block;height:100%;border-radius:4px;background:var(--primary);transition:width .4s}
+.stat .value{font-size:26px;font-weight:600;margin:4px 0 0;line-height:1.2;letter-spacing:-.01em}
 
 /* ---------- Form ---------- */
 .form-wrap{max-width:920px;width:100%;margin:0 auto;display:flex;flex-direction:column;gap:16px}
@@ -325,7 +322,13 @@ dialog.pdlg{max-width:680px;padding:0;overflow:hidden}
   .topbar{padding:0 16px}
   .topbar .chip,.topbar p{display:none}
   .content{padding:16px}
-  .stats,.grid2,.methods{grid-template-columns:1fr}
+  .grid2,.methods{grid-template-columns:1fr}
+  /* HP: 3 KPI sejajar, ringkas */
+  .stats{gap:8px}
+  .stat{padding:10px 12px}
+  .stat .badge{display:none}
+  .stat .top{font-size:12px}
+  .stat .value{font-size:20px;margin-top:2px}
   .filters{flex-wrap:wrap}
   .filters .search{flex-basis:100%}
   .filters select.input{flex:1 1 calc(50% - 5px)}
@@ -399,17 +402,15 @@ dialog.pdlg{max-width:680px;padding:0;overflow:hidden}
           <div class="stats">
             <div class="card stat">
               <div class="top">Total peserta<span class="badge" style="color:var(--primary)"><i data-ic="users"></i></span></div>
-              <div class="value" id="stTotal">0</div><small>Yang sudah Anda daftarkan</small>
+              <div class="value" id="stTotal">0</div>
             </div>
             <div class="card stat">
               <div class="top">Laki-laki<span class="badge" style="color:var(--primary)"><i data-ic="user"></i></span></div>
-              <div class="value" id="stL">0</div><small id="stLPct">0% dari total</small>
-              <div class="bar"><i id="stLBar" style="width:0"></i></div>
+              <div class="value" id="stL">0</div>
             </div>
             <div class="card stat">
               <div class="top">Perempuan<span class="badge" style="color:#C026D3"><i data-ic="user"></i></span></div>
-              <div class="value" id="stP">0</div><small id="stPPct">0% dari total</small>
-              <div class="bar"><i id="stPBar" style="width:0;background:#D946EF"></i></div>
+              <div class="value" id="stP">0</div>
             </div>
           </div>
           <div class="card filters">
@@ -881,10 +882,9 @@ async function loadList() {
 
 function renderAll() {
   const total = S.list.length, l = S.list.filter(p => p.gender === 'Laki-laki').length, pr = S.list.filter(p => p.gender === 'Perempuan').length;
-  const pct = n => (total ? Math.round((n / total) * 100) : 0);
   $('#stTotal').textContent = total;
-  $('#stL').textContent = l; $('#stLPct').textContent = pct(l) + '% dari total'; $('#stLBar').style.width = pct(l) + '%';
-  $('#stP').textContent = pr; $('#stPPct').textContent = pct(pr) + '% dari total'; $('#stPBar').style.width = pct(pr) + '%';
+  $('#stL').textContent = l;
+  $('#stP').textContent = pr;
   buildFilters();
   renderTable();
 }
