@@ -956,6 +956,14 @@ function onHomeClick(e) {
 // ================= Pop up detail / ubah peserta =================
 const ek = v => String(v ?? '').trim().replace(/^R-/i, '').replace(/^0+/, ''); // sama dengan empKey di server
 const fmtDate = v => (/^\d{4}-\d{2}-\d{2}$/.test(v) ? v.split('-').reverse().join('/') : v || '—');
+/** Masa kerja dari Join Date (yyyy-mm-dd): "1 Tahun 4 Bulan", "6 Bulan", "2 Tahun". */
+function masaKerja(join, now = new Date()) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(join || '');
+  if (!m) return '—';
+  const n = (now.getFullYear() - m[1]) * 12 + (now.getMonth() + 1 - m[2]) - (now.getDate() < +m[3] ? 1 : 0);
+  if (n < 1) return 'Kurang dari 1 Bulan';
+  return [Math.floor(n / 12) && Math.floor(n / 12) + ' Tahun', n % 12 && (n % 12) + ' Bulan'].filter(Boolean).join(' ');
+}
 const clearIdCheck = () => Object.keys(ID_CHECK).forEach(k => delete ID_CHECK[k]);
 
 function openDetail(p, edit) {
@@ -977,7 +985,7 @@ function renderDetail(edit) {
       ${it('ID Karyawan', esc(p.idKaryawan))}${it('Jabatan', esc(p.jabatan))}
       ${it('Region · Depot', esc((p.region ? p.region + ' · ' : '') + p.depot))}${it('Gender', esc(p.gender))}
       ${it('Email Nippon', esc(p.email || '—'))}${it('No WhatsApp', esc(waShow(p.wa) || '—'))}
-      ${it('Join Date', esc(fmtDate(p.joinDate)))}${it('ID KTP (NIK)', esc(p.ktpMask || '—'))}
+      ${it('Join Date', esc(fmtDate(p.joinDate)))}${it('Masa Kerja', esc(masaKerja(p.joinDate)))}${it('ID KTP (NIK)', esc(p.ktpMask || '—'))}
       ${it('File KTP', p.ktpUrl ? `<a class="btn btn-sm" href="${esc(p.ktpUrl)}" target="_blank" rel="noopener">${ic('idcard')}Lihat KTP</a>` : '—')}
     </dl>`;
     foot = `<button type="button" class="btn btn-danger" data-pd="del">${ic('trash')}Hapus</button><div class="grow"></div>
