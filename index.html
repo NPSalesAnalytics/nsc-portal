@@ -187,6 +187,20 @@ td{padding:11px 16px;border-bottom:1px solid var(--border);vertical-align:middle
 .list-table tbody tr{cursor:pointer}
 .list-table tbody tr:hover td{background:#F5F7FE}
 .list-table tbody tr:focus-visible{outline:2px solid var(--primary);outline-offset:-2px}
+.list-table th.c,.list-table td.c{text-align:center}
+.list-table td.c .acts{justify-content:center}
+/* kartu peserta (HP) */
+.cards{display:none;flex-direction:column;gap:10px;padding:12px}
+.pcard{display:flex;flex-direction:column;gap:12px;padding:14px;border:1px solid var(--border);border-radius:14px;background:#fff;box-shadow:var(--shadow);cursor:pointer;transition:border-color .15s,background .15s}
+.pcard:hover,.pcard:focus-visible{border-color:#C7D2FE;background:#FAFBFF;outline:none}
+.pcard .top,.pcard .bot{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0}
+.pcard .idb{background:var(--primary-soft);color:var(--primary-ink);font-weight:600;font-size:13px;padding:4px 10px;border-radius:8px;white-space:nowrap}
+.pcard .pill{border:1px solid #C7D2FE;background:#F5F7FF;color:var(--primary-ink);font-size:12px;font-weight:500;padding:3px 10px;border-radius:999px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.pcard .who{display:flex;align-items:center;gap:10px;min-width:0}
+.pcard .who b{font-weight:600;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pcard .dep{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:12.5px;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.pcard .dep .ic{width:14px;height:14px;flex:none}
+.pcard .more{flex:none;color:var(--primary-ink);border-color:#C7D2FE}
 .person > div{min-width:0}
 .person b,.person small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .acts{display:flex;gap:6px;align-items:center}
@@ -312,12 +326,11 @@ dialog.pdlg{max-width:680px;padding:0;overflow:hidden}
   .stats,.grid2,.methods{grid-template-columns:1fr}
   .filters{flex-wrap:wrap}
   .filters .search{flex-basis:100%}
+  .filters select.input{flex:1 1 calc(50% - 5px)}
   .pager{flex-wrap:wrap}
-  .list-table thead{display:none}
-  .list-table,.list-table tbody,.list-table tr,.list-table td{display:block;width:100%}
-  .list-table tr{border-bottom:1px solid var(--border);padding:10px 4px}
-  .list-table td{border:0;padding:3px 14px}
-  .list-table td[data-label]::before{content:attr(data-label);display:block;font-size:11px;color:var(--muted)}
+  /* HP: tabel diganti kartu ringkas */
+  .table-wrap{display:none}
+  .cards{display:flex}
 }
 </style>
 
@@ -431,7 +444,7 @@ dialog.pdlg{max-width:680px;padding:0;overflow:hidden}
                 </div>
                 <div class="field">
                   <label for="f-idKaryawan">ID Karyawan <span class="req">*</span></label>
-                  <input class="input" id="f-idKaryawan" inputmode="numeric" autocomplete="off" placeholder="Angka saja, contoh 102345">
+                  <input class="input" id="f-idKaryawan" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="6 angka, contoh 012345">
                   <div class="err" id="e-idKaryawan" role="alert"></div>
                 </div>
                 <div class="field">
@@ -605,7 +618,8 @@ const IC = {
   lock: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
   arrowRight: '<line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/>',
   chevronRight: '<polyline points="9 18 15 12 9 6"/>',
-  chevronLeft: '<polyline points="15 18 9 12 15 6"/>'
+  chevronLeft: '<polyline points="15 18 9 12 15 6"/>',
+  pin: '<path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/>'
 };
 const ic = n => `<span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${IC[n]}</svg></span>`;
 const paintIcons = (root = document) => root.querySelectorAll('[data-ic]').forEach(el => { el.outerHTML = ic(el.dataset.ic); });
@@ -649,13 +663,13 @@ const matchDepot = v => {
   return low && S.session.depots.find(d => d.toLowerCase() === low || d.split(' ')[0].toLowerCase() === low);
 };
 // dirapikan saat mengetik: kolom angka hanya menerima angka
-const LIVE = { idKaryawan: v => v.replace(/\D/g, ''), ktp: v => v.replace(/\D/g, '').slice(0, 16), wa: cleanWa };
+const LIVE = { idKaryawan: v => v.replace(/\D/g, '').slice(0, 6), ktp: v => v.replace(/\D/g, '').slice(0, 16), wa: cleanWa };
 const REQUIRED = { depot: 'Depot wajib dipilih', idKaryawan: 'ID Karyawan wajib diisi', nama: 'Nama wajib diisi', jabatan: 'Jabatan wajib diisi', gender: 'Gender wajib dipilih (Laki-laki / Perempuan)', email: 'Email wajib diisi', wa: 'No WhatsApp wajib diisi', ktp: 'ID KTP wajib diisi' };
 // hasil cek ID ke data HRD: ID -> '' (valid) atau pesan salah
 const ID_CHECK = {};
 /** Tanya server sekali untuk ID yang belum pernah dicek. Gagal koneksi = diam, server cek lagi saat simpan. */
 function verifyIds(ids) {
-  ids = [...new Set(ids.map(v => String(v).trim()).filter(v => /^\d+$/.test(v) && !(v in ID_CHECK)))];
+  ids = [...new Set(ids.map(v => String(v).trim()).filter(v => /^\d{6}$/.test(v) && !(v in ID_CHECK)))];
   if (!ids.length) return Promise.resolve();
   return call('checkIds', ids).then(r => ids.forEach((v, i) => { ID_CHECK[v] = r[i]; }), () => {});
 }
@@ -664,7 +678,7 @@ function checkField(f, v) {
   if (!v) return REQUIRED[f];
   if (f === 'depot' && !matchDepot(v)) return 'Depot tidak dikenal — pilih dari daftar';
   if (f === 'gender' && !normGender(v)) return REQUIRED.gender;
-  if (f === 'idKaryawan' && !/^\d+$/.test(v)) return 'ID Karyawan harus berupa angka';
+  if (f === 'idKaryawan' && !/^\d{6}$/.test(v)) return 'ID Karyawan harus 6 angka (contoh: 012345)';
   if (f === 'idKaryawan' && ID_CHECK[v]) return ID_CHECK[v];
   if (f === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) return 'Email tidak valid';
   if (f === 'wa' && !/^8\d{7,12}$/.test(cleanWa(v))) return 'No WhatsApp tidak valid (contoh: 812 3456 7890)';
@@ -900,27 +914,36 @@ function table(items, q) {
     return q ? '<div class="empty">Tidak ada peserta yang cocok dengan pencarian / filter.</div>'
       : `<div class="empty"><div class="page-icon">${ic('users')}</div>Belum ada peserta.<br>Tambahkan lewat menu <b>Tambah Satu Peserta</b> atau <b>Tambah Banyak Peserta</b>.</div>`;
   }
-  const cols = '<colgroup><col style="width:31%"><col style="width:19%"><col style="width:12%"><col style="width:17%"><col style="width:21%"></colgroup>';
-  const head = '<tr><th>Peserta</th><th>Depot</th><th>Gender</th><th>WhatsApp</th><th>Aksi</th></tr>';
+  const cols = '<colgroup><col style="width:25%"><col style="width:16%"><col style="width:15%"><col style="width:10%"><col style="width:15%"><col style="width:19%"></colgroup>';
+  const head = '<tr><th>Peserta</th><th>Depot</th><th>Jabatan</th><th>Gender</th><th>WhatsApp</th><th class="c">Aksi</th></tr>';
   const body = items.map(p => {
     const av = avatarOf(p.nama);
     const ktp = p.ktpUrl ? `<a class="btn btn-sm" href="${esc(p.ktpUrl)}" target="_blank" rel="noopener">${ic('idcard')}Lihat KTP</a>` : '';
     const acts = `<div class="acts">${ktp}<button type="button" class="btn btn-sm btn-icon" data-act="edit" title="Ubah" aria-label="Ubah data ${esc(p.nama)}">${ic('edit')}</button><button type="button" class="btn btn-sm btn-icon btn-danger" data-act="del" title="Hapus" aria-label="Hapus ${esc(p.nama)}">${ic('trash')}</button></div>`;
     return `<tr data-id="${esc(p.idKaryawan)}" tabindex="0" title="Klik untuk melihat detail">
-      <td><div class="person"><span class="avatar" style="background:${av.bg};color:${av.fg}">${esc(av.txt)}</span><div><b>${esc(p.nama)}</b><small>ID ${esc(p.idKaryawan)} · ${esc(p.jabatan)}</small></div></div></td>
-      <td data-label="Depot">${esc(p.depot)}</td>
-      <td class="nw" data-label="Gender">${esc(p.gender)}</td>
-      <td class="nw" data-label="WhatsApp">${esc(waShow(p.wa))}</td>
-      <td data-label="Aksi">${acts}</td></tr>`;
+      <td><div class="person"><span class="avatar" style="background:${av.bg};color:${av.fg}">${esc(av.txt)}</span><div><b>${esc(p.nama)}</b><small>ID ${esc(p.idKaryawan)}</small></div></div></td>
+      <td>${esc(p.depot)}</td>
+      <td>${esc(p.jabatan)}</td>
+      <td class="nw">${esc(p.gender)}</td>
+      <td class="nw">${esc(waShow(p.wa))}</td>
+      <td class="c">${acts}</td></tr>`;
   }).join('');
-  return `<div class="table-wrap"><table class="list-table">${cols}<thead>${head}</thead><tbody>${body}</tbody></table></div>`;
+  // HP: kartu ringkas, aksi lewat pop up (klik kartu / Lihat selengkapnya)
+  const cards = items.map(p => {
+    const av = avatarOf(p.nama);
+    return `<div class="pcard" data-id="${esc(p.idKaryawan)}" tabindex="0" role="button" aria-label="Lihat detail ${esc(p.nama)}">
+      <div class="top"><span class="idb">ID ${esc(p.idKaryawan)}</span><span class="pill">${esc(p.jabatan)}</span></div>
+      <div class="who"><span class="avatar" style="background:${av.bg};color:${av.fg}">${esc(av.txt)}</span><b>${esc(p.nama)}</b></div>
+      <div class="bot"><span class="dep">${ic('pin')}${esc(p.depot)}</span><span class="btn btn-sm more">Lihat selengkapnya${ic('chevronRight')}</span></div></div>`;
+  }).join('');
+  return `<div class="table-wrap"><table class="list-table">${cols}<thead>${head}</thead><tbody>${body}</tbody></table></div><div class="cards">${cards}</div>`;
 }
 
 function onHomeClick(e) {
   const sz = e.target.closest('[data-size]'), pg = e.target.closest('[data-page]');
   if (sz) { PG.size = +sz.dataset.size; PG.page = 1; renderTable(); }
   else if (pg) { PG.page += +pg.dataset.page; renderTable(); $('#homeBox').closest('.card').scrollIntoView({ block: 'start' }); }
-  const tr = e.target.closest('tr[data-id]');
+  const tr = e.target.closest('[data-id]');
   if (!tr || e.target.closest('a')) return; // Lihat KTP: buka link saja
   const p = S.list.find(x => x.idKaryawan === tr.dataset.id), act = e.target.closest('[data-act]');
   if (!p) return;
@@ -1218,7 +1241,7 @@ function makeRow() {
   const inp = (c, extra = '') => `<input class="input" data-col="${c}" autocomplete="off"${extra}>`;
   tb.innerHTML = `<tr><td class="no"></td>
     <td>${inp(0, ' list="depotList" placeholder="Pilih / ketik"')}</td>
-    <td>${inp(1, ' inputmode="numeric"')}</td>
+    <td>${inp(1, ' inputmode="numeric" maxlength="6" placeholder="6 angka"')}</td>
     <td>${inp(2)}</td>
     <td>${inp(3, ' list="jabatanList" placeholder="Pilih / ketik"')}</td>
     <td>${inp(4, ' list="genderList" placeholder="Pilih / ketik"')}</td>
@@ -1471,7 +1494,7 @@ function init() {
   $('#f-jabatan').addEventListener('change', onJabatanSel);
   $('#refresh').onclick = loadList;
   $('#homeBox').addEventListener('click', onHomeClick);
-  $('#homeBox').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('tr[data-id]')) onHomeClick(e); });
+  $('#homeBox').addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-id]')) { e.preventDefault(); onHomeClick(e); } });
   initDetail();
 
   $('#pForm').addEventListener('submit', e => { e.preventDefault(); onFormSave(); });
