@@ -17,7 +17,17 @@
   --r-card:14px; --r:10px; --sidebar:272px;
   --shadow:0 1px 2px rgba(15,23,42,.04); --shadow-md:0 8px 24px rgba(15,23,42,.08);
   --ring:0 0 0 3px rgba(67,97,238,.18);
+  --zoom:1;
 }
+/* desktop: seluruh UI 80% (setara zoom browser 80%). vh ikut mengecil karena zoom, jadi tinggi layar = calc(100vh / var(--zoom)) */
+@media (min-width:961px){:root{--zoom:.8}}
+html{zoom:var(--zoom)}
+/* scrollbar tipis, tanpa track, menyatu dengan latar */
+*{scrollbar-width:thin;scrollbar-color:#CBD2DE transparent}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:#CBD2DE;border-radius:10px;border:3px solid transparent;background-clip:content-box}
+::-webkit-scrollbar-thumb:hover{background-color:#A9B2C3}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%}
 body{font-family:'Lexend',system-ui,sans-serif;font-size:14px;line-height:1.5;color:var(--text);background:var(--bg);-webkit-font-smoothing:antialiased;font-weight:400}
@@ -34,7 +44,7 @@ b,strong{font-weight:600}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 
 /* ---------- Layout ---------- */
-.app{display:grid;grid-template-columns:var(--sidebar) minmax(0,1fr);min-height:100vh}
+.app{display:grid;grid-template-columns:var(--sidebar) minmax(0,1fr);min-height:calc(100vh / var(--zoom))}
 /* sidebar diciutkan: tinggal logo + ikon halaman */
 @media (min-width:961px){
   .app.collapsed{grid-template-columns:76px minmax(0,1fr)}
@@ -45,7 +55,7 @@ b,strong{font-weight:600}
   .app.collapsed .nav button.active::before{left:-12px}
   .app.collapsed .usercard{flex-direction:column;margin:12px 10px;padding:10px 6px}
 }
-.sidebar{background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;position:sticky;top:0;height:100vh}
+.sidebar{background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;position:sticky;top:0;height:calc(100vh / var(--zoom))}
 .brand{display:flex;align-items:center;gap:12px;height:68px;padding:0 20px;border-bottom:1px solid var(--border)}
 .brand .logo-mark{width:36px;height:36px;flex:none}
 .brand b{display:block;font-size:15px;line-height:1.2}
@@ -72,7 +82,7 @@ b,strong{font-weight:600}
 .chip .ic{width:16px;height:16px;color:var(--muted)}
 
 .content{padding:24px 28px;width:100%;max-width:1180px;margin:0 auto;flex:1}
-.content.wide{max-width:1480px;padding-left:16px;padding-right:16px}
+.content.wide{max-width:none;padding-left:16px;padding-right:16px}
 .view{display:flex;flex-direction:column;gap:16px;padding-bottom:96px}
 
 /* ---------- Card ---------- */
@@ -172,7 +182,14 @@ th{background:#F8FAFC;text-align:left;font-size:11px;font-weight:600;color:var(-
 td{padding:11px 16px;border-bottom:1px solid var(--border);vertical-align:middle;font-size:13.5px;color:var(--text-2)}
 .list-table td.nw{white-space:nowrap}
 .list-table tbody tr:last-child td{border-bottom:0}
-.list-table tbody tr:hover td{background:#FAFBFE}
+.list-table{table-layout:fixed}
+.list-table td{overflow:hidden;text-overflow:ellipsis}
+.list-table tbody tr{cursor:pointer}
+.list-table tbody tr:hover td{background:#F5F7FE}
+.list-table tbody tr:focus-visible{outline:2px solid var(--primary);outline-offset:-2px}
+.person > div{min-width:0}
+.person b,.person small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.acts{display:flex;gap:6px;align-items:center}
 .person{display:flex;align-items:center;gap:10px}
 .avatar{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-weight:600;font-size:11.5px;flex:none}
 .person b{display:block;font-weight:500;color:var(--text)}
@@ -210,7 +227,7 @@ td{padding:11px 16px;border-bottom:1px solid var(--border);vertical-align:middle
 .method li{margin:3px 0}
 .method .row-actions{margin-top:4px}
 kbd{font-family:inherit;font-size:11.5px;font-weight:600;padding:1px 6px;border:1px solid var(--border-strong);border-bottom-width:2px;border-radius:5px;background:#fff}
-.grid-wrap{overflow:auto;max-height:64vh}
+.grid-wrap{overflow:auto;max-height:calc(64vh / var(--zoom))}
 .table-wrap{overflow-x:auto}
 .grid{table-layout:fixed;min-width:900px}
 .grid th{position:sticky;top:0;z-index:1;padding:8px 4px;letter-spacing:.02em;white-space:normal;line-height:1.25;vertical-align:bottom}
@@ -258,7 +275,7 @@ kbd{font-family:inherit;font-size:11.5px;font-weight:600;padding:1px 6px;border:
 .splash .logo-mark{width:44px;height:44px}
 
 /* ---------- Toast / dialog ---------- */
-.toasts{position:fixed;top:18px;right:18px;z-index:70;display:flex;flex-direction:column;gap:8px;max-width:min(400px,calc(100vw - 36px))}
+.toasts{position:fixed;top:18px;right:18px;z-index:70;display:flex;flex-direction:column;gap:8px;max-width:min(400px,calc(100vw / var(--zoom) - 36px))}
 .toast{background:#0F172A;color:#fff;padding:11px 14px;border-radius:10px;box-shadow:var(--shadow-md);font-size:13px;display:flex;gap:10px;align-items:flex-start;animation:pop .18s ease-out}
 .toast .ic{width:16px;height:16px;margin-top:1px}
 .toast.success{background:#065F46}
@@ -269,9 +286,21 @@ dialog::backdrop{background:rgba(15,23,42,.45)}
 dialog h3{margin:0 0 6px;font-size:16px;font-weight:600}
 dialog p{margin:0 0 20px;color:var(--muted);font-size:13.5px;white-space:pre-line}
 dialog .row-actions{justify-content:flex-end}
+/* pop up detail / ubah peserta */
+dialog.pdlg{max-width:680px;padding:0;overflow:hidden}
+.pd-head{display:flex;align-items:center;gap:12px;padding:18px 22px;border-bottom:1px solid var(--border)}
+.pd-head .grow{flex:1;min-width:0}
+.pd-head h3{margin:0;font-size:16px}
+.pd-body{padding:20px 22px;max-height:calc(68vh / var(--zoom));overflow:auto}
+.pd-dl{display:grid;grid-template-columns:1fr 1fr;gap:18px 24px;margin:0}
+.pd-dl dt{font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.pd-dl dd{margin:4px 0 0;color:var(--text);font-weight:500;overflow-wrap:anywhere}
+.pd-foot{display:flex;align-items:center;gap:8px;padding:14px 22px;border-top:1px solid var(--border);background:#F8FAFC}
+.pd-foot .grow{flex:1}
 
 /* ---------- Responsive ---------- */
 @media (max-width:960px){
+  .pd-dl{grid-template-columns:1fr}
   .app{grid-template-columns:minmax(0,1fr)}
   .sidebar{position:fixed;left:0;top:0;bottom:0;width:var(--sidebar);z-index:40;transform:translateX(-100%);transition:transform .2s}
   .app.nav-open .sidebar{transform:none}
@@ -535,6 +564,7 @@ dialog .row-actions{justify-content:flex-end}
   </div>
 
   <div class="toasts" id="toasts" aria-live="polite"></div>
+  <dialog id="pDlg" class="pdlg" aria-labelledby="pdTitle"></dialog>
   <dialog id="dlg">
     <h3 id="dlgTitle"></h3>
     <p id="dlgText"></p>
@@ -792,7 +822,7 @@ const VIEWS = {
 function show(v) {
   $$('.view').forEach(el => { el.hidden = el.id !== 'view-' + v; });
   $$('.nav button').forEach(b => b.classList.toggle('active', b.dataset.view === v));
-  $('#content').classList.toggle('wide', v === 'bulk');
+  $('#content').classList.toggle('wide', v === 'bulk' || v === 'home');
   $('#pageTitle').textContent = VIEWS[v].t;
   $('#pageSub').textContent = VIEWS[v].s;
   $('#pageIcon').innerHTML = ic(VIEWS[v].i);
@@ -870,24 +900,156 @@ function table(items, q) {
     return q ? '<div class="empty">Tidak ada peserta yang cocok dengan pencarian / filter.</div>'
       : `<div class="empty"><div class="page-icon">${ic('users')}</div>Belum ada peserta.<br>Tambahkan lewat menu <b>Tambah Satu Peserta</b> atau <b>Tambah Banyak Peserta</b>.</div>`;
   }
-  const head = '<tr><th>Peserta</th><th>Depot</th><th>Gender</th><th>WhatsApp</th><th>KTP</th></tr>';
+  const cols = '<colgroup><col style="width:31%"><col style="width:19%"><col style="width:12%"><col style="width:17%"><col style="width:21%"></colgroup>';
+  const head = '<tr><th>Peserta</th><th>Depot</th><th>Gender</th><th>WhatsApp</th><th>Aksi</th></tr>';
   const body = items.map(p => {
     const av = avatarOf(p.nama);
-    const ktp = p.ktpUrl ? `<a class="btn btn-sm" href="${esc(p.ktpUrl)}" target="_blank" rel="noopener">${ic('idcard')}Lihat KTP</a>` : '—';
-    return `<tr>
+    const ktp = p.ktpUrl ? `<a class="btn btn-sm" href="${esc(p.ktpUrl)}" target="_blank" rel="noopener">${ic('idcard')}Lihat KTP</a>` : '';
+    const acts = `<div class="acts">${ktp}<button type="button" class="btn btn-sm btn-icon" data-act="edit" title="Ubah" aria-label="Ubah data ${esc(p.nama)}">${ic('edit')}</button><button type="button" class="btn btn-sm btn-icon btn-danger" data-act="del" title="Hapus" aria-label="Hapus ${esc(p.nama)}">${ic('trash')}</button></div>`;
+    return `<tr data-id="${esc(p.idKaryawan)}" tabindex="0" title="Klik untuk melihat detail">
       <td><div class="person"><span class="avatar" style="background:${av.bg};color:${av.fg}">${esc(av.txt)}</span><div><b>${esc(p.nama)}</b><small>ID ${esc(p.idKaryawan)} · ${esc(p.jabatan)}</small></div></div></td>
       <td data-label="Depot">${esc(p.depot)}</td>
       <td class="nw" data-label="Gender">${esc(p.gender)}</td>
       <td class="nw" data-label="WhatsApp">${esc(waShow(p.wa))}</td>
-      <td class="nw" data-label="KTP">${ktp}</td></tr>`;
+      <td data-label="Aksi">${acts}</td></tr>`;
   }).join('');
-  return `<div class="table-wrap"><table class="list-table"><thead>${head}</thead><tbody>${body}</tbody></table></div>`;
+  return `<div class="table-wrap"><table class="list-table">${cols}<thead>${head}</thead><tbody>${body}</tbody></table></div>`;
 }
 
 function onHomeClick(e) {
   const sz = e.target.closest('[data-size]'), pg = e.target.closest('[data-page]');
   if (sz) { PG.size = +sz.dataset.size; PG.page = 1; renderTable(); }
   else if (pg) { PG.page += +pg.dataset.page; renderTable(); $('#homeBox').closest('.card').scrollIntoView({ block: 'start' }); }
+  const tr = e.target.closest('tr[data-id]');
+  if (!tr || e.target.closest('a')) return; // Lihat KTP: buka link saja
+  const p = S.list.find(x => x.idKaryawan === tr.dataset.id), act = e.target.closest('[data-act]');
+  if (!p) return;
+  if (act && act.dataset.act === 'del') deleteP(p, act);
+  else openDetail(p, !!act);
+}
+
+// ================= Pop up detail / ubah peserta =================
+const ek = v => String(v ?? '').trim().replace(/^R-/i, '').replace(/^0+/, ''); // sama dengan empKey di server
+const fmtDate = v => (/^\d{4}-\d{2}-\d{2}$/.test(v) ? v.split('-').reverse().join('/') : v || '—');
+const clearIdCheck = () => Object.keys(ID_CHECK).forEach(k => delete ID_CHECK[k]);
+
+function openDetail(p, edit) {
+  S.pd = p;
+  renderDetail(edit);
+  if (!$('#pDlg').open) $('#pDlg').showModal();
+  (edit ? $('#pd-nama') : $('#pDlg [data-pd="edit"]')).focus();
+}
+
+function renderDetail(edit) {
+  const p = S.pd, av = avatarOf(p.nama);
+  const head = `<div class="pd-head"><span class="avatar" style="background:${av.bg};color:${av.fg}">${esc(av.txt)}</span>
+    <div class="grow"><h3 id="pdTitle">${edit ? 'Ubah data peserta' : esc(p.nama)}</h3><small class="sub">${edit ? esc(p.nama) + ' · ' : ''}ID ${esc(p.idKaryawan)} · ${esc(p.jabatan)}</small></div>
+    <button type="button" class="btn btn-sm btn-icon" data-pd="close" aria-label="Tutup">${ic('x')}</button></div>`;
+  let body, foot;
+  if (!edit) {
+    const it = (k, v) => `<div><dt>${k}</dt><dd>${v}</dd></div>`;
+    body = `<dl class="pd-dl">
+      ${it('ID Karyawan', esc(p.idKaryawan))}${it('Jabatan', esc(p.jabatan))}
+      ${it('Region · Depot', esc((p.region ? p.region + ' · ' : '') + p.depot))}${it('Gender', esc(p.gender))}
+      ${it('Email Nippon', esc(p.email || '—'))}${it('No WhatsApp', esc(waShow(p.wa) || '—'))}
+      ${it('Join Date', esc(fmtDate(p.joinDate)))}${it('ID KTP (NIK)', esc(p.ktpMask || '—'))}
+      ${it('File KTP', p.ktpUrl ? `<a class="btn btn-sm" href="${esc(p.ktpUrl)}" target="_blank" rel="noopener">${ic('idcard')}Lihat KTP</a>` : '—')}
+    </dl>`;
+    foot = `<button type="button" class="btn btn-danger" data-pd="del">${ic('trash')}Hapus</button><div class="grow"></div>
+      <button type="button" class="btn" data-pd="close">Tutup</button>
+      <button type="button" class="btn btn-primary" data-pd="edit">${ic('edit')}Ubah data</button>`;
+  } else {
+    const opt = (list, v) => list.map(x => `<option${x === v ? ' selected' : ''}>${esc(x)}</option>`).join('');
+    const fld = (f, label, ctl, req = true) => `<div class="field"><label for="pd-${f}">${label}${req ? ' <span class="req">*</span>' : ''}</label>${ctl}<div class="err" id="pe-${f}" role="alert"></div></div>`;
+    const inp = (f, v, extra = '') => `<input class="input" id="pd-${f}" value="${esc(v)}" autocomplete="off"${extra}>`;
+    body = `<form id="pdForm" class="grid2" novalidate>
+      ${fld('nama', 'Nama Lengkap', inp('nama', p.nama))}
+      ${fld('idKaryawan', 'ID Karyawan', inp('idKaryawan', p.idKaryawan.replace(/^R-/i, ''), ' inputmode="numeric"'))}
+      ${fld('depot', 'Depot', `<select class="input" id="pd-depot">${opt(S.session.depots.includes(p.depot) ? S.session.depots : [p.depot].concat(S.session.depots), p.depot)}</select>`)}
+      ${fld('jabatan', 'Jabatan', inp('jabatan', p.jabatan, ' list="jabatanList"'))}
+      ${fld('gender', 'Gender', `<select class="input" id="pd-gender">${opt(['Laki-laki', 'Perempuan'], p.gender)}</select>`)}
+      ${fld('email', 'Email Nippon', inp('email', p.email, ' type="email"'))}
+      ${fld('wa', 'No WhatsApp', `<div class="addon"><span>+62</span>${inp('wa', cleanWa(p.wa), ' inputmode="tel"')}</div>`)}
+      ${fld('ktp', 'ID KTP (NIK)', inp('ktp', '', ` inputmode="numeric" placeholder="Kosongkan jika tidak diubah (${esc(p.ktpMask.slice(-4))})"`), false)}
+      <button hidden></button></form>`;
+    foot = `<div class="grow"></div><button type="button" class="btn" data-pd="cancel">Batal</button>
+      <button type="button" class="btn btn-primary" data-pd="save">${ic('save')}Simpan perubahan</button>`;
+  }
+  $('#pDlg').innerHTML = head + `<div class="pd-body">${body}</div><div class="pd-foot">${foot}</div>`;
+}
+
+function pdErr(f, m) {
+  $('#pe-' + f).innerHTML = m ? ic('alert') + `<span>${esc(m)}</span>` : '';
+  $('#pd-' + f).classList.toggle('invalid', !!m);
+}
+function pdCheck(f) {
+  const v = $('#pd-' + f).value;
+  let m = f === 'ktp' && !v.trim() ? '' : checkField(f, v);
+  if (m === 'ID Karyawan sudah terdaftar' && ek(v) === ek(S.pd.idKaryawan)) m = ''; // ID miliknya sendiri
+  pdErr(f, m);
+  return m;
+}
+
+async function savePd() {
+  const bad = FIELDS.filter(pdCheck);
+  if (bad.length) return $('#pd-' + bad[0]).focus();
+  const row = Object.fromEntries(FIELDS.map(f => [f, $('#pd-' + f).value]));
+  const btn = $('#pDlg [data-pd="save"]');
+  busy(btn, true, 'Menyimpan…');
+  try {
+    const r = await call('updateParticipant', S.pd.idKaryawan, row);
+    if (r.errors) {
+      r.errors.forEach(m => { const hit = ERR_FIELD.find(([pre]) => m.startsWith(pre)); pdErr(hit ? hit[1] : 'idKaryawan', m); });
+      return;
+    }
+    clearIdCheck();
+    S.list[S.list.indexOf(S.pd)] = r.participant;
+    S.pd = r.participant;
+    renderAll();
+    renderDetail(false);
+    toast(`Data ${r.participant.nama} diperbarui`, 'success');
+  } catch (x) { toast(msgOf(x), 'error'); } finally { busy(btn, false); }
+}
+
+async function deleteP(p, btn) {
+  if (!(await ask('Hapus peserta?', `Data ${p.nama} (ID ${p.idKaryawan}) beserta file KTP-nya akan dihapus dan tidak bisa dikembalikan.`, 'Ya, hapus'))) return;
+  busy(btn, true, btn.classList.contains('btn-icon') ? ' ' : 'Menghapus…');
+  try {
+    await call('deleteParticipant', p.idKaryawan);
+    clearIdCheck();
+    S.list = S.list.filter(x => x !== p);
+    if ($('#pDlg').open) $('#pDlg').close();
+    renderAll();
+    toast(`Data ${p.nama} dihapus`, 'success');
+  } catch (x) { toast(msgOf(x), 'error'); } finally { busy(btn, false); }
+}
+
+function initDetail() {
+  const d = $('#pDlg');
+  d.addEventListener('click', e => {
+    const b = e.target.closest('[data-pd]');
+    if (e.target === d) return d.close(); // klik di luar kotak
+    if (!b) return;
+    const a = b.dataset.pd;
+    if (a === 'close') d.close();
+    else if (a === 'edit') { renderDetail(true); $('#pd-nama').focus(); }
+    else if (a === 'cancel') renderDetail(false);
+    else if (a === 'save') savePd();
+    else if (a === 'del') deleteP(S.pd, b);
+  });
+  d.addEventListener('submit', e => { e.preventDefault(); savePd(); });
+  d.addEventListener('input', e => {
+    const el = e.target, f = el.id && el.id.replace(/^pd-/, '');
+    if (!FIELDS.includes(f)) return;
+    if (LIVE[f]) { const v = LIVE[f](el.value); if (v !== el.value) el.value = v; }
+    if (f === 'jabatan' && el.value === LAIN) { el.value = ''; el.placeholder = 'Ketik jabatan…'; }
+    if (el.tagName === 'SELECT' || el.classList.contains('invalid')) pdCheck(f);
+  });
+  d.addEventListener('focusout', e => {
+    const f = e.target.id && e.target.id.replace(/^pd-/, '');
+    if (!FIELDS.includes(f) || !d.open) return;
+    if (!pdCheck(f) && f === 'idKaryawan' && ek(e.target.value) !== ek(S.pd.idKaryawan)) verifyIds([e.target.value]).then(() => $('#pd-idKaryawan') && pdCheck(f));
+  });
 }
 
 // ================= File KTP =================
@@ -1309,6 +1471,8 @@ function init() {
   $('#f-jabatan').addEventListener('change', onJabatanSel);
   $('#refresh').onclick = loadList;
   $('#homeBox').addEventListener('click', onHomeClick);
+  $('#homeBox').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('tr[data-id]')) onHomeClick(e); });
+  initDetail();
 
   $('#pForm').addEventListener('submit', e => { e.preventDefault(); onFormSave(); });
   $('#pForm').addEventListener('focusout', onFormBlur);
