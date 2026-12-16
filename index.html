@@ -621,12 +621,21 @@ const matchDepot = v => {
 // dirapikan saat mengetik: kolom angka hanya menerima angka
 const LIVE = { idKaryawan: v => v.replace(/\D/g, ''), ktp: v => v.replace(/\D/g, '').slice(0, 16), wa: cleanWa };
 const REQUIRED = { depot: 'Depot wajib dipilih', idKaryawan: 'ID Karyawan wajib diisi', nama: 'Nama wajib diisi', jabatan: 'Jabatan wajib diisi', gender: 'Gender wajib dipilih (Laki-laki / Perempuan)', email: 'Email wajib diisi', wa: 'No WhatsApp wajib diisi', ktp: 'ID KTP wajib diisi' };
+// hasil cek ID ke data HRD: ID -> '' (valid) atau pesan salah
+const ID_CHECK = {};
+/** Tanya server sekali untuk ID yang belum pernah dicek. Gagal koneksi = diam, server cek lagi saat simpan. */
+function verifyIds(ids) {
+  ids = [...new Set(ids.map(v => String(v).trim()).filter(v => /^\d+$/.test(v) && !(v in ID_CHECK)))];
+  if (!ids.length) return Promise.resolve();
+  return call('checkIds', ids).then(r => ids.forEach((v, i) => { ID_CHECK[v] = r[i]; }), () => {});
+}
 function checkField(f, v) {
   v = String(v ?? '').trim();
   if (!v) return REQUIRED[f];
   if (f === 'depot' && !matchDepot(v)) return 'Depot tidak dikenal — pilih dari daftar';
   if (f === 'gender' && !normGender(v)) return REQUIRED.gender;
   if (f === 'idKaryawan' && !/^\d+$/.test(v)) return 'ID Karyawan harus berupa angka';
+  if (f === 'idKaryawan' && ID_CHECK[v]) return ID_CHECK[v];
   if (f === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) return 'Email tidak valid';
   if (f === 'wa' && !/^8\d{7,12}$/.test(cleanWa(v))) return 'No WhatsApp tidak valid (contoh: 812 3456 7890)';
   if (f === 'ktp' && !/^\d{16}$/.test(cleanKtp(v))) return 'ID KTP harus 16 angka';
@@ -974,7 +983,7 @@ function onFormInput(e) {
 function onFormBlur(e) {
   const f = fieldOf(e.target);
   if (!f || f === 'gender' || (e.target.id === 'f-jabatan' && e.target.value === LAIN)) return;
-  validateField(f);
+  if (!validateField(f) && f === 'idKaryawan') verifyIds([getF(f)]).then(() => validateField(f));
 }
 
 function updateKtpCount() {
@@ -1022,6 +1031,7 @@ async function onFormSave() {
   try {
     const r = await call('saveParticipant', row, await prepareKtpFile(S.formFile));
     if (r.errors) return showFormErrors(r.errors);
+    ID_CHECK[String(row.idKaryawan).trim()] = 'ID Karyawan sudah terdaftar';
     S.list.unshift(r.participant);
     renderAll();
     toast(`Data ${r.participant.nama} tersimpan`, 'success');
@@ -1133,7 +1143,9 @@ function fillGrid(matrix, startRow, startCol) {
     const col = startCol + c;
     if (col <= 7) setCell(cell(rs[startRow + r], col), v);
   }));
-  rs.slice(startRow, startRow + matrix.length).forEach(checkRow); // data tempelan langsung diperiksa
+  const pasted = rs.slice(startRow, startRow + matrix.length);
+  pasted.forEach(checkRow); // data tempelan langsung diperiksa
+  verifyIds(pasted.map(tb => cell(tb, 1).value)).then(() => pasted.forEach(tb => tb.isConnected && checkRow(tb)));
   renumber();
 }
 
@@ -1207,7 +1219,7 @@ async function onBulkSave() {
         try {
           const r = await call('saveParticipant', rowData(tb), await prepareKtpFile(tb._file));
           if (r.errors) setRowMsg(tb, r.errors.join(' • '));
-          else { S.list.unshift(r.participant); tb.remove(); saved++; }
+          else { ID_CHECK[cell(tb, 1).value.trim()] = 'ID Karyawan sudah terdaftar'; S.list.unshift(r.participant); tb.remove(); saved++; }
         } catch (x) { setRowMsg(tb, msgOf(x)); }
         busy(btn, true, `Menyimpan ${++done} dari ${ready.length}…`);
       }
@@ -1319,6 +1331,7 @@ function init() {
     if (!el.dataset || !el.dataset.col) return;
     setCell(el, el.value);
     checkCell(el);
+    if (el.dataset.col === '1') verifyIds([el.value]).then(() => { checkCell(el); if (!tb.querySelector('tr.msg').hidden) checkRow(tb); });
     if (!e.relatedTarget || e.relatedTarget.closest('tbody') !== tb) checkRow(tb); // keluar dari baris: periksa satu baris
   });
   gridPick.hidden = true;
