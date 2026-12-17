@@ -659,10 +659,11 @@ const S = { session: null, list: [], formFile: null };
 // hanya dipakai bila server belum mengirim daftar dari sheet Jabatan
 const JABATAN = ['RSM', 'ASM', 'Kepala Depot', 'Sales Manager', 'Supervisor', 'Team Leader', 'Lain - lain'];
 const LAIN = 'Lain - lain';
-/** Daftar jabatan untuk depot/departemen ini (belum dipilih = ikut pilihan pertama milik user). */
-const jabatanFor = depot => { const s = S.session; return s.jabatan[s.divisi[matchDepot(depot) || s.depots[0]] || 'DEPOT'] || [LAIN]; };
+/** Daftar jabatan untuk depot/departemen ini (belum dipilih = daftar Depot, atau HQ bila user hanya punya HQ). */
+const jabatanFor = depot => { const s = S.session; return s.jabatan[s.divisi[matchDepot(depot) || s.depots[s.depots.length - 1]] || 'DEPOT'] || [LAIN]; };
+const isHQ = (depot, s = S.session) => s.divisi[depot] === 'HQ';
 /** HQ: ID KTP dan file KTP boleh menyusul. */
-const ktpOptional = depot => S.session.divisi[matchDepot(depot)] === 'HQ';
+const ktpOptional = depot => isHQ(matchDepot(depot));
 const normJabatan = (v, depot) => { v = String(v || '').trim(); return jabatanFor(depot).find(j => j !== LAIN && j.toLowerCase() === v.toLowerCase()) || v; };
 const options = list => list.map(x => `<option value="${esc(x)}">${esc(x)}</option>`).join('');
 const fillJabatanList = depot => { $('#jabatanList').innerHTML = options(jabatanFor(depot)); };
@@ -800,6 +801,7 @@ function showLogin(info, overlay) {
 function setSession(s) {
   s.jabatan = s.jabatan || { DEPOT: JABATAN };
   s.divisi = s.divisi || {};
+  s.depots.sort((a, b) => isHQ(b, s) - isHQ(a, s)); // departemen HQ di atas, sisanya urut seperti di sheet Depot
   S.session = s;
   $('#app').classList.toggle('has-hq', Object.values(s.divisi).includes('HQ'));
   store.set('nsc_token', s.token);
@@ -896,7 +898,7 @@ const picked = k => $$(`[data-filter="${k}"] input:checked`).map(i => i.value);
 function buildFilters() {
   $$('[data-filter]').forEach(box => {
     const k = box.dataset.filter, cur = picked(k);
-    const vals = [...new Set(S.list.map(p => p[k]).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'id', { numeric: true }));
+    const vals = [...new Set(S.list.map(p => p[k]).filter(Boolean))].sort((a, b) => (k === 'depot' ? isHQ(b) - isHQ(a) : 0) || a.localeCompare(b, 'id', { numeric: true }));
     box.innerHTML = '<summary class="input"></summary><div class="mf-list">' + (vals.map(v =>
       `<label><input type="checkbox" value="${esc(v)}"${cur.includes(v) ? ' checked' : ''}>${esc(v)}</label>`).join('') || '<label>Belum ada data</label>') + '</div>';
   });
