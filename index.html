@@ -118,7 +118,7 @@ b,strong{font-weight:600}
 .input:hover{border-color:#C3CAD8}
 .input:focus{border-color:var(--primary);box-shadow:var(--ring);outline:none}
 .input.invalid{border-color:var(--danger);background:#FFFBFB}
-select.input{appearance:none;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%2364748B' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' viewBox='0 0 24 24'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E") right 10px center/16px no-repeat;padding-right:32px}
+select.input,summary.input{appearance:none;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%2364748B' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' viewBox='0 0 24 24'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E") right 10px center/16px no-repeat;padding-right:32px}
 .addon{display:flex;align-items:stretch}
 .addon span{display:grid;place-items:center;padding:0 10px;border:1px solid var(--border-strong);border-right:0;border-radius:var(--r) 0 0 var(--r);background:#F8FAFC;color:var(--text-2);font-size:13px;font-weight:500}
 .addon .input{border-radius:0 var(--r) var(--r) 0}
@@ -227,8 +227,16 @@ td{padding:11px 16px;border-bottom:1px solid var(--border);vertical-align:middle
 /* ---------- Filter beranda ---------- */
 .filters{display:flex;gap:10px;padding:14px;align-items:center}
 .filters .search{flex:1 1 280px}
-.filters select.input{flex:0 1 170px;min-width:120px}
-.filters select.input.on{border-color:var(--primary);color:var(--primary-ink);background-color:var(--primary-soft)}
+.filters .btn{height:40px;flex:none}
+.filters .btn[disabled]{cursor:default}
+.mf{position:relative;flex:0 1 170px;min-width:120px}
+.mf summary{display:block;line-height:38px;padding-right:32px;list-style:none;cursor:pointer;user-select:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mf summary::-webkit-details-marker{display:none}
+.mf summary.on{border-color:var(--primary);color:var(--primary-ink);background-color:var(--primary-soft)}
+.mf-list{position:absolute;z-index:4;top:calc(100% + 6px);left:0;min-width:100%;max-height:300px;overflow:auto;padding:6px;background:#fff;border:1px solid var(--border);border-radius:var(--r);box-shadow:var(--shadow-md)}
+.mf-list label{display:flex;align-items:center;gap:10px;min-height:36px;padding:4px 10px;border-radius:8px;cursor:pointer;font-size:13.5px}
+.mf-list label:hover{background:#F4F6FA}
+.mf-list input{width:16px;height:16px;flex:none;margin:0;accent-color:var(--primary)}
 #f-jabatanLain{margin-top:8px}
 
 /* ---------- Bulk ---------- */
@@ -331,7 +339,9 @@ dialog.pdlg{max-width:680px;padding:0;overflow:hidden}
   .stat .value{font-size:20px;margin-top:2px}
   .filters{flex-wrap:wrap}
   .filters .search{flex-basis:100%}
-  .filters select.input{flex:1 1 calc(50% - 5px)}
+  .mf{flex:1 1 calc(50% - 5px)}
+  .mf-list{right:0}
+  .filters .btn{flex:1 1 100%}
   .pager{flex-wrap:wrap}
   /* HP: tabel diganti kartu ringkas */
   .table-wrap{display:none}
@@ -415,10 +425,11 @@ dialog.pdlg{max-width:680px;padding:0;overflow:hidden}
           </div>
           <div class="card filters">
             <div class="search"><i data-ic="search"></i><input class="input" id="q" type="search" placeholder="Cari nama atau ID karyawan…" aria-label="Cari peserta"></div>
-            <select class="input" data-filter="region" aria-label="Filter region"></select>
-            <select class="input" data-filter="depot" aria-label="Filter depot"></select>
-            <select class="input" data-filter="jabatan" aria-label="Filter jabatan"></select>
-            <select class="input" data-filter="gender" aria-label="Filter gender"></select>
+            <details class="mf" data-filter="region"></details>
+            <details class="mf" data-filter="depot"></details>
+            <details class="mf" data-filter="jabatan"></details>
+            <details class="mf" data-filter="gender"></details>
+            <button type="button" class="btn" id="fReset" disabled><i data-ic="x"></i>Reset filter</button>
           </div>
           <div class="card flush">
             <div class="card-head">
@@ -686,7 +697,7 @@ function verifyIds(ids) {
 function checkField(f, v, depot) {
   v = String(v ?? '').trim();
   if (!v) return REQUIRED[f];
-  if (f === 'depot' && !matchDepot(v)) return 'Depot tidak dikenal — pilih dari daftar';
+  if (f === 'depot' && !matchDepot(v)) return `Depot "${v}" di luar akses Anda`;
   if (f === 'gender' && !normGender(v)) return REQUIRED.gender;
   if (f === 'jabatan') {
     const list = jabatanFor(depot);
@@ -871,14 +882,23 @@ const waShow = wa => (wa ? '+62 ' + String(wa).replace(/^62/, '').replace(/^(\d{
 const PG = { page: 1, size: 10 };
 const FILTERS = { region: 'Region', depot: 'Depot', jabatan: 'Jabatan', gender: 'Gender' };
 
+/** Nilai yang dicentang di satu filter. */
+const picked = k => $$(`[data-filter="${k}"] input:checked`).map(i => i.value);
+
 function buildFilters() {
-  $$('[data-filter]').forEach(sel => {
-    const k = sel.dataset.filter, cur = sel.value;
+  $$('[data-filter]').forEach(box => {
+    const k = box.dataset.filter, cur = picked(k);
     const vals = [...new Set(S.list.map(p => p[k]).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'id', { numeric: true }));
-    sel.innerHTML = `<option value="">${FILTERS[k]}</option>` + vals.map(v => `<option>${esc(v)}</option>`).join('');
-    sel.value = vals.includes(cur) ? cur : '';
-    sel.classList.toggle('on', !!sel.value);
+    box.innerHTML = '<summary class="input"></summary><div class="mf-list">' + (vals.map(v =>
+      `<label><input type="checkbox" value="${esc(v)}"${cur.includes(v) ? ' checked' : ''}>${esc(v)}</label>`).join('') || '<label>Belum ada data</label>') + '</div>';
   });
+}
+
+function resetFilters() {
+  $('#q').value = '';
+  $$('[data-filter] input').forEach(i => { i.checked = false; });
+  PG.page = 1;
+  renderTable();
 }
 
 async function loadList() {
@@ -892,10 +912,6 @@ async function loadList() {
 }
 
 function renderAll() {
-  const total = S.list.length, l = S.list.filter(p => p.gender === 'Laki-laki').length, pr = S.list.filter(p => p.gender === 'Perempuan').length;
-  $('#stTotal').textContent = total;
-  $('#stL').textContent = l;
-  $('#stP').textContent = pr;
   buildFilters();
   renderTable();
 }
@@ -903,10 +919,22 @@ function renderAll() {
 function renderTable() {
   const q = $('#q').value.trim().toLowerCase();
   const f = {};
-  $$('[data-filter]').forEach(sel => { if (sel.value) f[sel.dataset.filter] = sel.value; });
-  const items = S.list.filter(p => Object.keys(f).every(k => p[k] === f[k])
+  $$('[data-filter]').forEach(box => {
+    const k = box.dataset.filter, v = picked(k), sum = $('summary', box);
+    if (v.length) f[k] = v;
+    sum.textContent = v.length > 1 ? `${FILTERS[k]} (${v.length})` : v[0] || FILTERS[k];
+    sum.title = v.join(', ');
+    sum.setAttribute('aria-label', `Filter ${FILTERS[k]}: ${v.join(', ') || 'semua'}`);
+    sum.classList.toggle('on', !!v.length);
+  });
+  const items = S.list.filter(p => Object.keys(f).every(k => f[k].includes(p[k]))
     && (!q || [p.nama, p.idKaryawan, p.depot, p.jabatan].join(' ').toLowerCase().includes(q)));
   const filtered = q || Object.keys(f).length;
+  $('#fReset').disabled = !filtered;
+  // KPI mengikuti pencarian + filter
+  $('#stTotal').textContent = items.length;
+  $('#stL').textContent = items.filter(p => p.gender === 'Laki-laki').length;
+  $('#stP').textContent = items.filter(p => p.gender === 'Perempuan').length;
   const pages = Math.max(1, Math.ceil(items.length / PG.size));
   PG.page = Math.min(Math.max(1, PG.page), pages);
   const from = (PG.page - 1) * PG.size;
@@ -1417,6 +1445,14 @@ async function onBulkSave() {
   const filled = rows().filter(r => !isEmpty(r));
   if (!filled.length) return toast('Tabel masih kosong. Isi atau tempel data dulu.', 'error');
   const ok = filled.filter(tb => !checkRow(tb).length); // 1) cek di browser: kolom wajib, format, file KTP
+  // ada depot di luar akses = seluruh tabel ditolak, tidak ada yang tersimpan (server juga menolak per baris)
+  const out = filled.filter(tb => { const d = cell(tb, 0).value.trim(); return d && !matchDepot(d); });
+  if (out.length) {
+    const list = out.slice(0, 5).map(tb => `• Baris ${rows().indexOf(tb) + 1}: ${cell(tb, 0).value}`);
+    if (out.length > 5) list.push(`• dan ${out.length - 5} baris lainnya`);
+    await ask('Data tidak bisa disimpan', `Ada depot di luar akses Anda:\n${list.join('\n')}\n\nPerbaiki atau hapus baris tersebut, lalu simpan lagi. Belum ada data yang tersimpan.`, 'OK', false);
+    return out[0].scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
   busy(btn, true, 'Memeriksa…');
   try {
     // 2) cek duplikat ID / KTP ke server sekali untuk semua baris
@@ -1522,7 +1558,11 @@ function init() {
   $$('.nav button').forEach(b => (b.onclick = () => show(b.dataset.view)));
 
   $('#q').addEventListener('input', () => { PG.page = 1; renderTable(); });
-  $$('[data-filter]').forEach(sel => sel.addEventListener('change', () => { sel.classList.toggle('on', !!sel.value); PG.page = 1; renderTable(); }));
+  $('.filters').addEventListener('change', e => { if (e.target.type === 'checkbox') { PG.page = 1; renderTable(); } });
+  $('#fReset').onclick = resetFilters;
+  const closeFilters = keep => $$('.mf[open]').forEach(d => { if (d !== keep) d.open = false; });
+  document.addEventListener('click', e => closeFilters(e.target.closest('.mf')));
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeFilters(); });
   $('#f-jabatan').addEventListener('change', onJabatanSel);
   $('#refresh').onclick = loadList;
   $('#homeBox').addEventListener('click', onHomeClick);
