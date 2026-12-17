@@ -230,14 +230,14 @@ td{padding:11px 16px;border-bottom:1px solid var(--border);vertical-align:middle
 .pager .pg{display:flex;align-items:center;gap:6px}
 
 /* ---------- Filter beranda ---------- */
-.filters{display:flex;gap:10px;padding:14px;align-items:center}
+.filters{display:flex;flex-wrap:wrap;gap:10px;padding:14px;align-items:center}
 .filters .search{flex:1 1 280px}
 .filters .btn{height:40px;flex:none}
 .filters .btn[disabled]{cursor:default}
 .mf{position:relative;flex:0 1 170px;min-width:120px}
 .mf summary{display:block;line-height:38px;padding-right:32px;list-style:none;cursor:pointer;user-select:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mf summary::-webkit-details-marker{display:none}
-.mf summary.on{border-color:var(--primary);color:var(--primary-ink);background-color:var(--primary-soft)}
+.mf summary.on,.filters .btn[aria-pressed=true]{border-color:var(--primary);color:var(--primary-ink);background-color:var(--primary-soft)}
 .mf-list{position:absolute;z-index:4;top:calc(100% + 6px);left:0;min-width:100%;max-height:300px;overflow:auto;padding:6px;background:#fff;border:1px solid var(--border);border-radius:var(--r);box-shadow:var(--shadow-md)}
 .mf-list label{display:flex;align-items:center;gap:10px;min-height:36px;padding:4px 10px;border-radius:8px;cursor:pointer;font-size:13.5px}
 .mf-list label:hover{background:#F4F6FA}
@@ -342,11 +342,10 @@ dialog.pdlg{max-width:680px;padding:0;overflow:hidden}
   .stat .badge{display:none}
   .stat .top{font-size:12px}
   .stat .value{font-size:20px;margin-top:2px}
-  .filters{flex-wrap:wrap}
   .filters .search{flex-basis:100%}
   .mf{flex:1 1 calc(50% - 5px)}
   .mf-list{right:0}
-  .filters .btn{flex:1 1 100%}
+  .filters .btn{flex:1 1 calc(50% - 5px);padding:0 8px}
   .pager{flex-wrap:wrap}
   /* HP: tabel diganti kartu ringkas */
   .table-wrap{display:none}
@@ -434,6 +433,7 @@ dialog.pdlg{max-width:680px;padding:0;overflow:hidden}
             <details class="mf" data-filter="depot"></details>
             <details class="mf" data-filter="jabatan"></details>
             <details class="mf" data-filter="gender"></details>
+            <button type="button" class="btn" id="fKtp" aria-pressed="false" title="Tampilkan peserta yang ID KTP atau file KTP-nya belum ada"><i data-ic="idcard"></i>Belum ada KTP</button>
             <button type="button" class="btn" id="fReset" disabled><i data-ic="x"></i>Reset filter</button>
           </div>
           <div class="card flush">
@@ -906,6 +906,7 @@ function buildFilters() {
 
 function resetFilters() {
   $('#q').value = '';
+  $('#fKtp').setAttribute('aria-pressed', 'false');
   $$('[data-filter] input').forEach(i => { i.checked = false; });
   PG.page = 1;
   renderTable();
@@ -937,9 +938,10 @@ function renderTable() {
     sum.setAttribute('aria-label', `Filter ${FILTERS[k]}: ${v.join(', ') || 'semua'}`);
     sum.classList.toggle('on', !!v.length);
   });
-  const items = S.list.filter(p => Object.keys(f).every(k => f[k].includes(p[k]))
+  const noKtp = $('#fKtp').getAttribute('aria-pressed') === 'true';
+  const items = S.list.filter(p => Object.keys(f).every(k => f[k].includes(p[k])) && (!noKtp || !p.ktpUrl || !p.ktpMask)
     && (!q || [p.nama, p.idKaryawan, p.depot, p.jabatan].join(' ').toLowerCase().includes(q)));
-  const filtered = q || Object.keys(f).length;
+  const filtered = q || noKtp || Object.keys(f).length;
   $('#fReset').disabled = !filtered;
   // KPI mengikuti pencarian + filter
   $('#stTotal').textContent = items.length;
@@ -1587,6 +1589,7 @@ function init() {
 
   $('#q').addEventListener('input', () => { PG.page = 1; renderTable(); });
   $('.filters').addEventListener('change', e => { if (e.target.type === 'checkbox') { PG.page = 1; renderTable(); } });
+  $('#fKtp').onclick = e => { const b = e.currentTarget; b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') !== 'true'); PG.page = 1; renderTable(); };
   $('#fReset').onclick = resetFilters;
   const closeFilters = keep => $$('.mf[open]').forEach(d => { if (d !== keep) d.open = false; });
   document.addEventListener('click', e => closeFilters(e.target.closest('.mf')));
