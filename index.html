@@ -640,9 +640,14 @@ const MAX_FILE = 5 * 1024 * 1024;
 const FIELDS = ['depot', 'idKaryawan', 'nama', 'jabatan', 'gender', 'email', 'wa', 'ktp'];
 const LABELS = ['Depot', 'ID Karyawan', 'Nama', 'Jabatan', 'Gender', 'Email Nippon', 'No WhatsApp', 'ID KTP'];
 const S = { session: null, list: [], formFile: null };
+// hanya dipakai bila server belum mengirim daftar dari sheet Jabatan
 const JABATAN = ['RSM', 'ASM', 'Kepala Depot', 'Sales Manager', 'Supervisor', 'Team Leader', 'Lain - lain'];
 const LAIN = 'Lain - lain';
-const normJabatan = v => { v = String(v || '').trim(); return JABATAN.slice(0, -1).find(j => j.toLowerCase() === v.toLowerCase()) || v; };
+/** Daftar jabatan untuk depot/departemen ini (belum dipilih = ikut pilihan pertama milik user). */
+const jabatanFor = depot => { const s = S.session; return s.jabatan[s.divisi[matchDepot(depot) || s.depots[0]] || 'DEPOT'] || [LAIN]; };
+const normJabatan = (v, depot) => { v = String(v || '').trim(); return jabatanFor(depot).find(j => j !== LAIN && j.toLowerCase() === v.toLowerCase()) || v; };
+const options = list => list.map(x => `<option value="${esc(x)}">${esc(x)}</option>`).join('');
+const fillJabatanList = depot => { $('#jabatanList').innerHTML = options(jabatanFor(depot)); };
 
 const RULES = ic('alert') + `<div><b>Penting — siapa yang boleh didaftarkan</b><ul>
   <li>Detail peserta ini khusus level <strong>Team Leader dan Supervisor keatas</strong>, dengan masa kerja di Nippon Paint adalah <strong>minimal 06 bulan</strong>.</li>
@@ -663,7 +668,9 @@ function normGender(v) {
 }
 const matchDepot = v => {
   const low = String(v || '').trim().toLowerCase();
-  return low && S.session.depots.find(d => d.toLowerCase() === low || d.split(' ')[0].toLowerCase() === low);
+  if (!low) return '';
+  const ds = S.session.depots, byCode = ds.filter(d => d.split(' ')[0].toLowerCase() === low);
+  return ds.find(d => d.toLowerCase() === low) || (byCode.length === 1 ? byCode[0] : '');
 };
 // dirapikan saat mengetik: kolom angka hanya menerima angka
 const LIVE = { idKaryawan: v => v.replace(/\D/g, '').slice(0, 6), ktp: v => v.replace(/\D/g, '').slice(0, 16), wa: cleanWa };
@@ -676,11 +683,15 @@ function verifyIds(ids) {
   if (!ids.length) return Promise.resolve();
   return call('checkIds', ids).then(r => ids.forEach((v, i) => { ID_CHECK[v] = r[i]; }), () => {});
 }
-function checkField(f, v) {
+function checkField(f, v, depot) {
   v = String(v ?? '').trim();
   if (!v) return REQUIRED[f];
   if (f === 'depot' && !matchDepot(v)) return 'Depot tidak dikenal — pilih dari daftar';
   if (f === 'gender' && !normGender(v)) return REQUIRED.gender;
+  if (f === 'jabatan') {
+    const list = jabatanFor(depot);
+    if (!list.includes(LAIN) && !list.includes(normJabatan(v, depot))) return 'Jabatan tidak sesuai. Pilihan: ' + list.join(', ');
+  }
   if (f === 'idKaryawan' && !/^\d{6}$/.test(v)) return 'ID Karyawan harus 6 angka (contoh: 012345)';
   if (f === 'idKaryawan' && ID_CHECK[v]) return ID_CHECK[v];
   if (f === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) return 'Email tidak valid';
@@ -769,6 +780,8 @@ function showLogin(info, overlay) {
 }
 
 function setSession(s) {
+  s.jabatan = s.jabatan || { DEPOT: JABATAN };
+  s.divisi = s.divisi || {};
   S.session = s;
   store.set('nsc_token', s.token);
   $('#meEmail').textContent = s.email;
@@ -784,8 +797,6 @@ function enter(s) {
   $('#app').hidden = false;
   $('#f-depot').innerHTML = '<option value="">— Pilih depot —</option>' + s.depots.map(d => `<option>${esc(d)}</option>`).join('');
   $('#depotList').innerHTML = s.depots.map(d => `<option value="${esc(d)}"></option>`).join('');
-  $('#jabatanList').innerHTML = JABATAN.map(j => `<option value="${esc(j)}"></option>`).join('');
-  $('#f-jabatan').innerHTML = '<option value="">— Pilih jabatan —</option>' + JABATAN.map(j => `<option>${esc(j)}</option>`).join('');
   if (s.depots.length === 1) $('#f-depot').value = s.depots[0];
   clearGrid();
   resetForm(false);
@@ -1017,7 +1028,7 @@ function pdErr(f, m) {
 }
 function pdCheck(f) {
   const v = $('#pd-' + f).value;
-  let m = f === 'ktp' && !v.trim() ? '' : checkField(f, v);
+  let m = f === 'ktp' && !v.trim() ? '' : checkField(f, v, $('#pd-depot').value);
   if (m === 'ID Karyawan sudah terdaftar' && ek(v) === ek(S.pd.idKaryawan)) m = ''; // ID miliknya sendiri
   pdErr(f, m);
   return m;
@@ -1077,7 +1088,9 @@ function initDetail() {
     if (LIVE[f]) { const v = LIVE[f](el.value); if (v !== el.value) el.value = v; }
     if (f === 'jabatan' && el.value === LAIN) { el.value = ''; el.placeholder = 'Ketik jabatan…'; }
     if (el.tagName === 'SELECT' || el.classList.contains('invalid')) pdCheck(f);
+    if (f === 'depot') pdCheck('jabatan'); // daftar jabatan ikut berganti
   });
+  d.addEventListener('focusin', e => { if (e.target.id === 'pd-jabatan') fillJabatanList($('#pd-depot').value); });
   d.addEventListener('focusout', e => {
     const f = e.target.id && e.target.id.replace(/^pd-/, '');
     if (!FIELDS.includes(f) || !d.open) return;
@@ -1130,6 +1143,13 @@ function getF(f) {
   if (f === 'jabatan' && $('#f-jabatan').value === LAIN) return $('#f-jabatanLain').value.trim();
   return $('#f-' + f).value;
 }
+/** Isi pilihan jabatan sesuai depot; pilihan lama dipertahankan bila masih ada. */
+function fillFormJabatan() {
+  const sel = $('#f-jabatan'), old = sel.value, list = jabatanFor($('#f-depot').value);
+  sel.innerHTML = '<option value="">— Pilih jabatan —</option>' + options(list);
+  sel.value = list.includes(old) ? old : '';
+  onJabatanSel();
+}
 function onJabatanSel() {
   const lain = $('#f-jabatanLain');
   lain.hidden = $('#f-jabatan').value !== LAIN;
@@ -1156,7 +1176,7 @@ function showFormErrors(messages) {
 }
 
 function validateField(f) {
-  const m = f === 'file' ? (S.formFile ? '' : 'File KTP wajib diunggah') : checkField(f, getF(f));
+  const m = f === 'file' ? (S.formFile ? '' : 'File KTP wajib diunggah') : checkField(f, getF(f), getF('depot'));
   setFieldErr(f, m);
   return m;
 }
@@ -1171,6 +1191,7 @@ function onFormInput(e) {
   if (!f) return;
   if (LIVE[f]) { const v = LIVE[f](el.value); if (v !== el.value) el.value = v; }
   if (f === 'ktp') updateKtpCount();
+  if (f === 'depot') { fillFormJabatan(); if ($('#e-jabatan').textContent) validateField('jabatan'); }
   if (el.id === 'f-jabatan' && el.value === LAIN) return setFieldErr('jabatan', ''); // lanjut ketik di kotak Lain
   // pilihan langsung diperiksa; ketikan diperiksa ulang begitu sudah ada tanda salah (hilang saat sudah benar)
   if (el.tagName === 'SELECT' || el.type === 'radio' || $('#e-' + f).textContent) validateField(f);
@@ -1211,14 +1232,14 @@ function resetForm(keepDepot = true) {
   setFormFile(null);
   clearFormErrors();
   updateKtpCount();
-  onJabatanSel();
+  if (S.session) fillFormJabatan();
 }
 
 async function onFormSave() {
   const btn = $('#formSave');
   const row = {};
   FIELDS.forEach(f => { row[f] = getF(f); });
-  const errs = FIELDS.map(f => checkField(f, row[f])).filter(Boolean);
+  const errs = FIELDS.map(f => checkField(f, row[f], row.depot)).filter(Boolean);
   if (!S.formFile) errs.push('File KTP wajib diunggah');
   if (errs.length) return showFormErrors(errs); // semua kesalahan sekaligus, tanpa ke server
   clearFormErrors();
@@ -1303,19 +1324,20 @@ function mark(el, m) {
   if (m) el.title = m; else el.removeAttribute('title');
 }
 
+const depotOf = el => cell(el.closest('tbody'), 0).value;
 function setCell(el, v) {
   const c = +el.dataset.col;
   v = String(v ?? '').trim();
-  el.value = c === 0 ? matchDepot(v) || v : c === 3 ? normJabatan(v) : c === 4 ? normGender(v) || v
+  el.value = c === 0 ? matchDepot(v) || v : c === 3 ? normJabatan(v, depotOf(el)) : c === 4 ? normGender(v) || v
     : c === 6 ? cleanWa(v) : c === 7 ? cleanKtp(v) : v;
 }
-const checkCell = el => mark(el, isEmpty(el.closest('tbody')) ? '' : checkField(FIELDS[+el.dataset.col], el.value));
+const checkCell = el => mark(el, isEmpty(el.closest('tbody')) ? '' : checkField(FIELDS[+el.dataset.col], el.value, depotOf(el)));
 
 /** Periksa satu baris di browser: tandai kotak salah + tulis pesannya di bawah baris. */
 function checkRow(tb) {
   const fileBtn = $('[data-act="file"]', tb);
   if (isEmpty(tb)) { FIELDS.forEach((f, i) => mark(cell(tb, i), '')); fileBtn.classList.remove('invalid'); setRowMsg(tb, ''); return []; }
-  const msgs = FIELDS.map((f, i) => { const m = checkField(f, cell(tb, i).value); mark(cell(tb, i), m); return m; }).filter(Boolean);
+  const msgs = FIELDS.map((f, i) => { const m = checkField(f, cell(tb, i).value, cell(tb, 0).value); mark(cell(tb, i), m); return m; }).filter(Boolean);
   if (!tb._file) msgs.push('File KTP wajib dipilih');
   fileBtn.classList.toggle('invalid', !tb._file);
   setRowMsg(tb, msgs.join(' • '));
@@ -1523,11 +1545,13 @@ function init() {
     if (el.classList.contains('invalid')) checkCell(el); // tanda merah hilang begitu isian benar
     updateBulkHint();
   });
+  $('#grid').addEventListener('focusin', e => { if (e.target.dataset.col === '3') fillJabatanList(depotOf(e.target)); });
   $('#grid').addEventListener('focusout', e => {
     const el = e.target, tb = el.closest && el.closest('tbody.grow');
     if (!el.dataset || !el.dataset.col) return;
     setCell(el, el.value);
     checkCell(el);
+    if (el.dataset.col === '0' && cell(tb, 3).value) checkCell(cell(tb, 3)); // jabatan ikut depot
     if (el.dataset.col === '1') verifyIds([el.value]).then(() => { checkCell(el); if (!tb.querySelector('tr.msg').hidden) checkRow(tb); });
     if (!e.relatedTarget || e.relatedTarget.closest('tbody') !== tb) checkRow(tb); // keluar dari baris: periksa satu baris
   });
