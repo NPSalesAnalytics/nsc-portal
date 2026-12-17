@@ -111,6 +111,11 @@ b,strong{font-weight:600}
 .field:last-child{margin-bottom:0}
 .field label,.field .lbl{font-size:13px;font-weight:500;color:var(--text-2)}
 .req{color:var(--danger)}
+/* HQ: KTP boleh menyusul */
+.only-opt,.hq-note{display:none}
+.ktp-opt .only-opt,.has-hq .hq-note{display:inline}
+.ktp-opt .not-opt{display:none}
+input[type=file].input{padding:7px 10px}
 .hint{font-size:12px;color:var(--muted)}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}
 .input,select.input{height:40px;padding:0 12px;border:1px solid var(--border-strong);border-radius:var(--r);background:#fff;font-size:14px;width:100%;transition:border-color .15s,box-shadow .15s}
@@ -501,7 +506,7 @@ dialog.pdlg{max-width:680px;padding:0;overflow:hidden}
                   <div class="err" id="e-wa" role="alert"></div>
                 </div>
                 <div class="field">
-                  <label for="f-ktp">ID KTP (NIK) <span class="req">*</span></label>
+                  <label for="f-ktp">ID KTP (NIK) <span class="req not-opt">*</span><span class="sub only-opt">(boleh menyusul)</span></label>
                   <input class="input" id="f-ktp" inputmode="numeric" autocomplete="off" placeholder="16 angka">
                   <span class="hint" id="ktpCount">0 / 16 angka</span>
                   <div class="err" id="e-ktp" role="alert"></div>
@@ -512,7 +517,7 @@ dialog.pdlg{max-width:680px;padding:0;overflow:hidden}
             <div class="card">
               <div class="card-head">
                 <div class="step-icon"><i data-ic="idcard"></i><span class="num">3</span></div>
-                <div><h2>Foto KTP <span class="req">*</span></h2><p>Wajib. Foto dengan kamera HP, atau pilih file foto / PDF (maks 5 MB).</p></div>
+                <div><h2>Foto KTP <span class="req not-opt">*</span></h2><p><span class="not-opt">Wajib. </span><span class="only-opt">Boleh menyusul. </span>Foto dengan kamera HP, atau pilih file foto / PDF (maks 5 MB).</p></div>
               </div>
               <label class="drop">
                 <input type="file" id="f-file" accept="image/*,application/pdf">
@@ -524,7 +529,7 @@ dialog.pdlg{max-width:680px;padding:0;overflow:hidden}
             </div>
 
             <div class="sticky">
-              <div class="grow" id="formHint">Semua kolom dan foto KTP <b>wajib</b> diisi</div>
+              <div class="grow" id="formHint">Semua kolom <span class="not-opt">dan foto KTP </span><b>wajib</b> diisi<span class="only-opt">, KTP boleh menyusul</span></div>
               <button type="button" class="btn btn-primary btn-lg" id="formSave"><i data-ic="save"></i><span>Simpan Peserta</span></button>
             </div>
           </form>
@@ -543,7 +548,7 @@ dialog.pdlg{max-width:680px;padding:0;overflow:hidden}
                 <ol>
                   <li>Di Excel, blok data peserta lalu tekan <kbd>Ctrl</kbd> + <kbd>C</kbd></li>
                   <li>Klik kotak <b>Depot</b> baris 1 di tabel bawah, tekan <kbd>Ctrl</kbd> + <kbd>V</kbd></li>
-                  <li>Periksa, pilih <b>file KTP tiap orang</b> (wajib), lalu tekan <b>Simpan Semua</b></li>
+                  <li>Periksa, pilih <b>file KTP tiap orang</b> (wajib<span class="hq-note">, kecuali HQ</span>), lalu tekan <b>Simpan Semua</b></li>
                 </ol>
               </div>
               <div class="method">
@@ -551,7 +556,7 @@ dialog.pdlg{max-width:680px;padding:0;overflow:hidden}
                 <ol>
                   <li>Unduh template, isi di Excel, lalu simpan</li>
                   <li>Klik <b>Pilih File Excel</b> — data masuk ke tabel bawah</li>
-                  <li>Pilih <b>file KTP tiap orang</b> (wajib), lalu tekan <b>Simpan Semua</b></li>
+                  <li>Pilih <b>file KTP tiap orang</b> (wajib<span class="hq-note">, kecuali HQ</span>), lalu tekan <b>Simpan Semua</b></li>
                 </ol>
                 <div class="row-actions">
                   <button class="btn btn-sm" id="tplDownload"><i data-ic="download"></i>Unduh Template</button>
@@ -656,6 +661,8 @@ const JABATAN = ['RSM', 'ASM', 'Kepala Depot', 'Sales Manager', 'Supervisor', 'T
 const LAIN = 'Lain - lain';
 /** Daftar jabatan untuk depot/departemen ini (belum dipilih = ikut pilihan pertama milik user). */
 const jabatanFor = depot => { const s = S.session; return s.jabatan[s.divisi[matchDepot(depot) || s.depots[0]] || 'DEPOT'] || [LAIN]; };
+/** HQ: ID KTP dan file KTP boleh menyusul. */
+const ktpOptional = depot => S.session.divisi[matchDepot(depot)] === 'HQ';
 const normJabatan = (v, depot) => { v = String(v || '').trim(); return jabatanFor(depot).find(j => j !== LAIN && j.toLowerCase() === v.toLowerCase()) || v; };
 const options = list => list.map(x => `<option value="${esc(x)}">${esc(x)}</option>`).join('');
 const fillJabatanList = depot => { $('#jabatanList').innerHTML = options(jabatanFor(depot)); };
@@ -696,7 +703,7 @@ function verifyIds(ids) {
 }
 function checkField(f, v, depot) {
   v = String(v ?? '').trim();
-  if (!v) return REQUIRED[f];
+  if (!v) return f === 'ktp' && ktpOptional(depot) ? '' : REQUIRED[f];
   if (f === 'depot' && !matchDepot(v)) return `Depot "${v}" di luar akses Anda`;
   if (f === 'gender' && !normGender(v)) return REQUIRED.gender;
   if (f === 'jabatan') {
@@ -794,6 +801,7 @@ function setSession(s) {
   s.jabatan = s.jabatan || { DEPOT: JABATAN };
   s.divisi = s.divisi || {};
   S.session = s;
+  $('#app').classList.toggle('has-hq', Object.values(s.divisi).includes('HQ'));
   store.set('nsc_token', s.token);
   $('#meEmail').textContent = s.email;
   $('#meRole').textContent = s.role || (s.isAdmin ? 'Admin' : 'RSM');
@@ -1047,7 +1055,8 @@ function renderDetail(edit) {
       ${fld('gender', 'Gender', `<select class="input" id="pd-gender">${opt(['Laki-laki', 'Perempuan'], p.gender)}</select>`)}
       ${fld('email', 'Email Nippon', inp('email', p.email, ' type="email"'))}
       ${fld('wa', 'No WhatsApp', `<div class="addon"><span>+62</span>${inp('wa', cleanWa(p.wa), ' inputmode="tel"')}</div>`)}
-      ${fld('ktp', 'ID KTP (NIK)', inp('ktp', '', ` inputmode="numeric" placeholder="Kosongkan jika tidak diubah (${esc(p.ktpMask.slice(-4))})"`), false)}
+      ${fld('ktp', 'ID KTP (NIK)', inp('ktp', '', ` inputmode="numeric" placeholder="${p.ktpMask ? `Kosongkan jika tidak diubah (${esc(p.ktpMask.slice(-4))})` : '16 angka'}"`), false)}
+      ${p.ktpUrl ? '' : fld('file', 'File KTP (foto / PDF)', '<input type="file" class="input" id="pd-file" accept="image/*,application/pdf">', false)}
       <button hidden></button></form>`;
     foot = `<div class="grow"></div><button type="button" class="btn" data-pd="cancel">Batal</button>
       <button type="button" class="btn btn-primary" data-pd="save">${ic('save')}Simpan perubahan</button>`;
@@ -1061,20 +1070,29 @@ function pdErr(f, m) {
 }
 function pdCheck(f) {
   const v = $('#pd-' + f).value;
-  let m = f === 'ktp' && !v.trim() ? '' : checkField(f, v, $('#pd-depot').value);
+  let m = f === 'ktp' && !v.trim() && S.pd.ktpMask ? '' : checkField(f, v, $('#pd-depot').value);
   if (m === 'ID Karyawan sudah terdaftar' && ek(v) === ek(S.pd.idKaryawan)) m = ''; // ID miliknya sendiri
   pdErr(f, m);
   return m;
 }
 
+/** Kolom file hanya ada bila peserta belum punya file KTP. */
+function pdFileCheck() {
+  const el = $('#pd-file'), m = el && !el.files[0] && !ktpOptional($('#pd-depot').value) ? 'File KTP wajib diunggah' : '';
+  if (el) pdErr('file', m);
+  return m;
+}
+
 async function savePd() {
   const bad = FIELDS.filter(pdCheck);
+  if (pdFileCheck()) bad.push('file');
   if (bad.length) return $('#pd-' + bad[0]).focus();
   const row = Object.fromEntries(FIELDS.map(f => [f, $('#pd-' + f).value]));
   const btn = $('#pDlg [data-pd="save"]');
   busy(btn, true, 'Menyimpan…');
   try {
-    const r = await call('updateParticipant', S.pd.idKaryawan, row);
+    const el = $('#pd-file'), file = el && el.files[0] ? await prepareKtpFile(el.files[0]) : null;
+    const r = await call('updateParticipant', S.pd.idKaryawan, row, file);
     if (r.errors) {
       r.errors.forEach(m => { const hit = ERR_FIELD.find(([pre]) => m.startsWith(pre)); pdErr(hit ? hit[1] : 'idKaryawan', m); });
       return;
@@ -1117,11 +1135,12 @@ function initDetail() {
   d.addEventListener('submit', e => { e.preventDefault(); savePd(); });
   d.addEventListener('input', e => {
     const el = e.target, f = el.id && el.id.replace(/^pd-/, '');
+    if (f === 'file') return pdFileCheck();
     if (!FIELDS.includes(f)) return;
     if (LIVE[f]) { const v = LIVE[f](el.value); if (v !== el.value) el.value = v; }
     if (f === 'jabatan' && el.value === LAIN) { el.value = ''; el.placeholder = 'Ketik jabatan…'; }
     if (el.tagName === 'SELECT' || el.classList.contains('invalid')) pdCheck(f);
-    if (f === 'depot') pdCheck('jabatan'); // daftar jabatan ikut berganti
+    if (f === 'depot') { pdCheck('jabatan'); pdCheck('ktp'); pdFileCheck(); } // daftar jabatan + wajib KTP ikut berganti
   });
   d.addEventListener('focusin', e => { if (e.target.id === 'pd-jabatan') fillJabatanList($('#pd-depot').value); });
   d.addEventListener('focusout', e => {
@@ -1182,6 +1201,7 @@ function fillFormJabatan() {
   sel.innerHTML = '<option value="">— Pilih jabatan —</option>' + options(list);
   sel.value = list.includes(old) ? old : '';
   onJabatanSel();
+  $('#pForm').classList.toggle('ktp-opt', ktpOptional($('#f-depot').value));
 }
 function onJabatanSel() {
   const lain = $('#f-jabatanLain');
@@ -1209,7 +1229,7 @@ function showFormErrors(messages) {
 }
 
 function validateField(f) {
-  const m = f === 'file' ? (S.formFile ? '' : 'File KTP wajib diunggah') : checkField(f, getF(f), getF('depot'));
+  const m = f === 'file' ? (S.formFile || ktpOptional(getF('depot')) ? '' : 'File KTP wajib diunggah') : checkField(f, getF(f), getF('depot'));
   setFieldErr(f, m);
   return m;
 }
@@ -1224,7 +1244,7 @@ function onFormInput(e) {
   if (!f) return;
   if (LIVE[f]) { const v = LIVE[f](el.value); if (v !== el.value) el.value = v; }
   if (f === 'ktp') updateKtpCount();
-  if (f === 'depot') { fillFormJabatan(); if ($('#e-jabatan').textContent) validateField('jabatan'); }
+  if (f === 'depot') { fillFormJabatan(); ['jabatan', 'ktp', 'file'].forEach(x => $('#e-' + x).textContent && validateField(x)); }
   if (el.id === 'f-jabatan' && el.value === LAIN) return setFieldErr('jabatan', ''); // lanjut ketik di kotak Lain
   // pilihan langsung diperiksa; ketikan diperiksa ulang begitu sudah ada tanda salah (hilang saat sudah benar)
   if (el.tagName === 'SELECT' || el.type === 'radio' || $('#e-' + f).textContent) validateField(f);
@@ -1273,12 +1293,12 @@ async function onFormSave() {
   const row = {};
   FIELDS.forEach(f => { row[f] = getF(f); });
   const errs = FIELDS.map(f => checkField(f, row[f], row.depot)).filter(Boolean);
-  if (!S.formFile) errs.push('File KTP wajib diunggah');
+  if (!S.formFile && !ktpOptional(row.depot)) errs.push('File KTP wajib diunggah');
   if (errs.length) return showFormErrors(errs); // semua kesalahan sekaligus, tanpa ke server
   clearFormErrors();
   busy(btn, true, 'Menyimpan…');
   try {
-    const r = await call('saveParticipant', row, await prepareKtpFile(S.formFile));
+    const r = await call('saveParticipant', row, S.formFile && await prepareKtpFile(S.formFile));
     if (r.errors) return showFormErrors(r.errors);
     ID_CHECK[String(row.idKaryawan).trim()] = 'ID Karyawan sudah terdaftar';
     S.list.unshift(r.participant);
@@ -1371,8 +1391,9 @@ function checkRow(tb) {
   const fileBtn = $('[data-act="file"]', tb);
   if (isEmpty(tb)) { FIELDS.forEach((f, i) => mark(cell(tb, i), '')); fileBtn.classList.remove('invalid'); setRowMsg(tb, ''); return []; }
   const msgs = FIELDS.map((f, i) => { const m = checkField(f, cell(tb, i).value, cell(tb, 0).value); mark(cell(tb, i), m); return m; }).filter(Boolean);
-  if (!tb._file) msgs.push('File KTP wajib dipilih');
-  fileBtn.classList.toggle('invalid', !tb._file);
+  const noFile = !tb._file && !ktpOptional(cell(tb, 0).value);
+  if (noFile) msgs.push('File KTP wajib dipilih');
+  fileBtn.classList.toggle('invalid', noFile);
   setRowMsg(tb, msgs.join(' • '));
   return msgs;
 }
@@ -1475,7 +1496,7 @@ async function onBulkSave() {
       while (next < ready.length) {
         const tb = ready[next++];
         try {
-          const r = await call('saveParticipant', rowData(tb), await prepareKtpFile(tb._file));
+          const r = await call('saveParticipant', rowData(tb), tb._file ? await prepareKtpFile(tb._file) : null);
           if (r.errors) setRowMsg(tb, r.errors.join(' • '));
           else { ID_CHECK[cell(tb, 1).value.trim()] = 'ID Karyawan sudah terdaftar'; S.list.unshift(r.participant); tb.remove(); saved++; }
         } catch (x) { setRowMsg(tb, msgOf(x)); }
@@ -1540,7 +1561,7 @@ async function onTplFile() {
     if (!m.length) return toast('File tidak berisi data peserta', 'error');
     rows().forEach(r => r.remove());
     fillGrid(m, 0, 0);
-    toast(`${m.length} baris dimuat dari file. Pilih file KTP tiap orang (wajib) lalu tekan Simpan Semua.`, 'success');
+    toast(`${m.length} baris dimuat dari file. Pilih file KTP tiap orang lalu tekan Simpan Semua.`, 'success');
   } catch (x) { toast(msgOf(x), 'error'); }
 }
 
@@ -1596,7 +1617,10 @@ function init() {
     if (!el.dataset || !el.dataset.col) return;
     setCell(el, el.value);
     checkCell(el);
-    if (el.dataset.col === '0' && cell(tb, 3).value) checkCell(cell(tb, 3)); // jabatan ikut depot
+    if (el.dataset.col === '0') { // jabatan + wajib KTP ikut depot
+      if (cell(tb, 3).value) checkCell(cell(tb, 3));
+      if (!tb.querySelector('tr.msg').hidden) checkRow(tb);
+    }
     if (el.dataset.col === '1') verifyIds([el.value]).then(() => { checkCell(el); if (!tb.querySelector('tr.msg').hidden) checkRow(tb); });
     if (!e.relatedTarget || e.relatedTarget.closest('tbody') !== tb) checkRow(tb); // keluar dari baris: periksa satu baris
   });
