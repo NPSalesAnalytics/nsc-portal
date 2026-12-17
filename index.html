@@ -950,6 +950,9 @@ function renderTable() {
   $('#homeBox').innerHTML = html;
 }
 
+/** ASM hanya melihat dan menambah (server juga menolak ubah/hapus). */
+const canEdit = () => !/^asm$/i.test(S.session.role);
+
 function table(items, q) {
   if (!items.length) {
     return q ? '<div class="empty">Tidak ada peserta yang cocok dengan pencarian / filter.</div>'
@@ -960,7 +963,8 @@ function table(items, q) {
   const body = items.map(p => {
     const av = avatarOf(p.nama);
     const ktp = p.ktpUrl ? `<a class="btn btn-sm" href="${esc(p.ktpUrl)}" target="_blank" rel="noopener">${ic('idcard')}Lihat KTP</a>` : '';
-    const acts = `<div class="acts">${ktp}<button type="button" class="btn btn-sm btn-icon" data-act="edit" title="Ubah" aria-label="Ubah data ${esc(p.nama)}">${ic('edit')}</button><button type="button" class="btn btn-sm btn-icon btn-danger" data-act="del" title="Hapus" aria-label="Hapus ${esc(p.nama)}">${ic('trash')}</button></div>`;
+    const edit = canEdit() ? `<button type="button" class="btn btn-sm btn-icon" data-act="edit" title="Ubah" aria-label="Ubah data ${esc(p.nama)}">${ic('edit')}</button><button type="button" class="btn btn-sm btn-icon btn-danger" data-act="del" title="Hapus" aria-label="Hapus ${esc(p.nama)}">${ic('trash')}</button>` : '';
+    const acts = `<div class="acts">${ktp}${edit}</div>`;
     return `<tr data-id="${esc(p.idKaryawan)}" tabindex="0" title="Klik untuk melihat detail">
       <td><div class="person"><span class="avatar" style="background:${av.bg};color:${av.fg}">${esc(av.txt)}</span><div><b>${esc(p.nama)}</b><small>ID ${esc(p.idKaryawan)}</small></div></div></td>
       <td>${esc(p.depot)}</td>
@@ -1009,7 +1013,7 @@ function openDetail(p, edit) {
   S.pd = p;
   renderDetail(edit);
   if (!$('#pDlg').open) $('#pDlg').showModal();
-  (edit ? $('#pd-nama') : $('#pDlg [data-pd="edit"]')).focus();
+  (edit ? $('#pd-nama') : $('#pDlg [data-pd="edit"]') || $('#pDlg .pd-foot [data-pd="close"]')).focus();
 }
 
 function renderDetail(edit) {
@@ -1027,9 +1031,10 @@ function renderDetail(edit) {
       ${it('Join Date', esc(fmtDate(p.joinDate)))}${it('Masa Kerja', esc(masaKerja(p.joinDate)))}${it('ID KTP (NIK)', esc(p.ktpMask || '—'))}
       ${it('File KTP', p.ktpUrl ? `<a class="btn btn-sm" href="${esc(p.ktpUrl)}" target="_blank" rel="noopener">${ic('idcard')}Lihat KTP</a>` : '—')}
     </dl>`;
-    foot = `<button type="button" class="btn btn-danger" data-pd="del">${ic('trash')}Hapus</button><div class="grow"></div>
+    const ed = canEdit();
+    foot = `${ed ? `<button type="button" class="btn btn-danger" data-pd="del">${ic('trash')}Hapus</button>` : ''}<div class="grow"></div>
       <button type="button" class="btn" data-pd="close">Tutup</button>
-      <button type="button" class="btn btn-primary" data-pd="edit">${ic('edit')}Ubah data</button>`;
+      ${ed ? `<button type="button" class="btn btn-primary" data-pd="edit">${ic('edit')}Ubah data</button>` : ''}`;
   } else {
     const opt = (list, v) => list.map(x => `<option${x === v ? ' selected' : ''}>${esc(x)}</option>`).join('');
     const fld = (f, label, ctl, req = true) => `<div class="field"><label for="pd-${f}">${label}${req ? ' <span class="req">*</span>' : ''}</label>${ctl}<div class="err" id="pe-${f}" role="alert"></div></div>`;
