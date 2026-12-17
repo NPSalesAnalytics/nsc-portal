@@ -1064,7 +1064,8 @@ function renderDetail(edit) {
       ${fld('email', 'Email Nippon', inp('email', p.email, ' type="email"'))}
       ${fld('wa', 'No WhatsApp', `<div class="addon"><span>+62</span>${inp('wa', cleanWa(p.wa), ' inputmode="tel"')}</div>`)}
       ${fld('ktp', 'ID KTP (NIK)', inp('ktp', '', ` inputmode="numeric" placeholder="${p.ktpMask ? `Kosongkan jika tidak diubah (${esc(p.ktpMask.slice(-4))})` : '16 angka'}"`), false)}
-      ${p.ktpUrl ? '' : fld('file', 'File KTP (foto / PDF)', '<input type="file" class="input" id="pd-file" accept="image/*,application/pdf">', false)}
+      ${fld('file', p.ktpUrl ? 'Ganti File KTP' : 'File KTP', `<input type="file" class="input" id="pd-file" accept="image/*,application/pdf">
+        <span class="hint">${p.ktpUrl ? `Kosongkan jika tidak diganti · <a href="${esc(p.ktpUrl)}" target="_blank" rel="noopener">Lihat KTP saat ini</a>` : 'Foto atau PDF, maks 5 MB'}</span>`, false)}
       <button hidden></button></form>`;
     foot = `<div class="grow"></div><button type="button" class="btn" data-pd="cancel">Batal</button>
       <button type="button" class="btn btn-primary" data-pd="save">${ic('save')}Simpan perubahan</button>`;
@@ -1084,10 +1085,10 @@ function pdCheck(f) {
   return m;
 }
 
-/** Kolom file hanya ada bila peserta belum punya file KTP. */
+/** File wajib hanya bila peserta belum punya file KTP dan bukan HQ. */
 function pdFileCheck() {
-  const el = $('#pd-file'), m = el && !el.files[0] && !ktpOptional($('#pd-depot').value) ? 'File KTP wajib diunggah' : '';
-  if (el) pdErr('file', m);
+  const m = S.pd.ktpUrl || $('#pd-file').files[0] || ktpOptional($('#pd-depot').value) ? '' : 'File KTP wajib diunggah';
+  pdErr('file', m);
   return m;
 }
 
@@ -1099,7 +1100,7 @@ async function savePd() {
   const btn = $('#pDlg [data-pd="save"]');
   busy(btn, true, 'Menyimpan…');
   try {
-    const el = $('#pd-file'), file = el && el.files[0] ? await prepareKtpFile(el.files[0]) : null;
+    const pick = $('#pd-file').files[0], file = pick ? await prepareKtpFile(pick) : null;
     const r = await call('updateParticipant', S.pd.idKaryawan, row, file);
     if (r.errors) {
       r.errors.forEach(m => { const hit = ERR_FIELD.find(([pre]) => m.startsWith(pre)); pdErr(hit ? hit[1] : 'idKaryawan', m); });
@@ -1107,11 +1108,14 @@ async function savePd() {
     }
     clearIdCheck();
     S.list[S.list.indexOf(S.pd)] = r.participant;
-    S.pd = r.participant;
     renderAll();
-    renderDetail(false);
-    toast(`Data ${r.participant.nama} diperbarui`, 'success');
-  } catch (x) { toast(msgOf(x), 'error'); } finally { busy(btn, false); }
+    $('#pDlg').close();
+    // server versi lama mengabaikan file pengganti: jangan bilang berhasil
+    if (file && r.participant.ktpUrl === S.pd.ktpUrl) toast('Data tersimpan, tetapi file KTP belum terganti. Coba lagi nanti.', 'error');
+    else toast(`Data ${r.participant.nama} diperbarui`, 'success');
+  } catch (x) {
+    if (/file|foto/i.test(msgOf(x))) pdErr('file', msgOf(x)); else toast(msgOf(x), 'error');
+  } finally { busy(btn, false); }
 }
 
 async function deleteP(p, btn) {
@@ -1134,9 +1138,8 @@ function initDetail() {
     if (e.target === d) return d.close(); // klik di luar kotak
     if (!b) return;
     const a = b.dataset.pd;
-    if (a === 'close') d.close();
+    if (a === 'close' || a === 'cancel') d.close(); // Batal menutup semuanya, tidak kembali ke detail
     else if (a === 'edit') { renderDetail(true); $('#pd-nama').focus(); }
-    else if (a === 'cancel') renderDetail(false);
     else if (a === 'save') savePd();
     else if (a === 'del') deleteP(S.pd, b);
   });
