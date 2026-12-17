@@ -432,10 +432,10 @@ dialog.pdlg{max-width:680px;padding:0;overflow:hidden}
           </div>
           <div class="card filters">
             <div class="search"><i data-ic="search"></i><input class="input" id="q" type="search" placeholder="Cari nama atau ID karyawan…" aria-label="Cari peserta"></div>
-            <details class="mf" data-filter="region"></details>
-            <details class="mf" data-filter="depot"></details>
-            <details class="mf" data-filter="jabatan"></details>
-            <details class="mf" data-filter="gender"></details>
+            <details class="mf" data-filter="region"><summary class="input">Region</summary><div class="mf-list"></div></details>
+            <details class="mf" data-filter="depot"><summary class="input">Depot</summary><div class="mf-list"></div></details>
+            <details class="mf" data-filter="jabatan"><summary class="input">Jabatan</summary><div class="mf-list"></div></details>
+            <details class="mf" data-filter="gender"><summary class="input">Gender</summary><div class="mf-list"></div></details>
             <button type="button" class="btn" id="fKtp" aria-pressed="false" title="Tampilkan peserta yang ID KTP atau file KTP-nya belum ada"><i data-ic="idcard"></i>Belum ada KTP</button>
             <div class="f-active" id="fActive" hidden>Filter aktif: <span id="fCount"></span><button type="button" id="fReset">Reset semua</button></div>
           </div>
@@ -898,13 +898,35 @@ const FILTERS = { region: 'Region', depot: 'Depot', jabatan: 'Jabatan', gender: 
 /** Nilai yang dicentang di satu filter. */
 const picked = k => $$(`[data-filter="${k}"] input:checked`).map(i => i.value);
 
-function buildFilters() {
+/** Peserta cocok dengan filter f; filter di `skip` diabaikan. */
+const match = (p, f, skip = []) => Object.keys(FILTERS).every(k => skip.includes(k) || !f[k].length || f[k].includes(p[k]))
+  && (!f.noKtp || !p.ktpUrl || !p.ktpMask)
+  && (!f.q || [p.nama, p.idKaryawan, p.depot, p.jabatan].join(' ').toLowerCase().includes(f.q));
+
+/**
+ * Baca filter aktif, lalu isi tiap daftar hanya dengan pilihan yang ada datanya menurut filter lain.
+ * Region tidak dipersempit oleh Depot supaya region lain tetap bisa dipilih. Yang sudah dicentang tetap tampil.
+ */
+function syncFilters() {
+  const f = { q: $('#q').value.trim().toLowerCase(), noKtp: $('#fKtp').getAttribute('aria-pressed') === 'true' };
+  Object.keys(FILTERS).forEach(k => { f[k] = picked(k).filter(v => S.list.some(p => p[k] === v)); });
+  // ganti region: depot yang bukan di region itu otomatis dilepas
+  if (f.region.length) f.depot = f.depot.filter(d => S.list.some(p => p.depot === d && f.region.includes(p.region)));
   $$('[data-filter]').forEach(box => {
-    const k = box.dataset.filter, cur = picked(k);
-    const vals = [...new Set(S.list.map(p => p[k]).filter(Boolean))].sort((a, b) => (k === 'depot' ? isHQ(b) - isHQ(a) : 0) || a.localeCompare(b, 'id', { numeric: true }));
-    box.innerHTML = '<summary class="input"></summary><div class="mf-list">' + (vals.map(v =>
-      `<label><input type="checkbox" value="${esc(v)}"${cur.includes(v) ? ' checked' : ''}>${esc(v)}</label>`).join('') || '<label>Belum ada data</label>') + '</div>';
+    const k = box.dataset.filter, v = f[k], sum = $('summary', box), list = $('.mf-list', box);
+    const rows = S.list.filter(p => match(p, f, k === 'region' ? ['region', 'depot'] : [k]));
+    const vals = [...new Set(rows.map(p => p[k]).filter(Boolean).concat(v))]
+      .sort((a, b) => (k === 'depot' ? isHQ(b) - isHQ(a) : 0) || a.localeCompare(b, 'id', { numeric: true }));
+    if (!list.firstChild || String(vals) !== String($$('input', list).map(i => i.value))) { // sama = jangan digambar ulang (fokus & scroll tetap)
+      list.innerHTML = vals.map(x => `<label><input type="checkbox" value="${esc(x)}">${esc(x)}</label>`).join('') || '<label>Tidak ada data</label>';
+    }
+    $$('input', list).forEach(i => { i.checked = v.includes(i.value); });
+    sum.textContent = v.length > 1 ? `${FILTERS[k]} (${v.length})` : v[0] || FILTERS[k];
+    sum.title = v.join(', ');
+    sum.setAttribute('aria-label', `Filter ${FILTERS[k]}: ${v.join(', ') || 'semua'}`);
+    sum.classList.toggle('on', !!v.length);
   });
+  return f;
 }
 
 function resetFilters() {
@@ -919,32 +941,15 @@ async function loadList() {
   $('#homeBox').innerHTML = '<div class="empty"><span class="spin"></span></div>';
   try {
     S.list = await call('listMine');
-    renderAll();
+    renderTable();
   } catch (e) {
     $('#homeBox').innerHTML = `<div class="empty">${esc(msgOf(e))}</div>`;
   }
 }
 
-function renderAll() {
-  buildFilters();
-  renderTable();
-}
-
 function renderTable() {
-  const q = $('#q').value.trim().toLowerCase();
-  const f = {};
-  $$('[data-filter]').forEach(box => {
-    const k = box.dataset.filter, v = picked(k), sum = $('summary', box);
-    if (v.length) f[k] = v;
-    sum.textContent = v.length > 1 ? `${FILTERS[k]} (${v.length})` : v[0] || FILTERS[k];
-    sum.title = v.join(', ');
-    sum.setAttribute('aria-label', `Filter ${FILTERS[k]}: ${v.join(', ') || 'semua'}`);
-    sum.classList.toggle('on', !!v.length);
-  });
-  const noKtp = $('#fKtp').getAttribute('aria-pressed') === 'true';
-  const items = S.list.filter(p => Object.keys(f).every(k => f[k].includes(p[k])) && (!noKtp || !p.ktpUrl || !p.ktpMask)
-    && (!q || [p.nama, p.idKaryawan, p.depot, p.jabatan].join(' ').toLowerCase().includes(q)));
-  const filtered = Object.keys(f).length + (q ? 1 : 0) + (noKtp ? 1 : 0); // jumlah kriteria aktif
+  const f = syncFilters(), items = S.list.filter(p => match(p, f));
+  const filtered = Object.keys(FILTERS).filter(k => f[k].length).length + (f.q ? 1 : 0) + (f.noKtp ? 1 : 0); // jumlah kriteria aktif
   $('#fActive').hidden = !filtered;
   $('#fCount').textContent = filtered + ' kriteria';
   // KPI mengikuti pencarian + filter
@@ -1108,7 +1113,7 @@ async function savePd() {
     }
     clearIdCheck();
     S.list[S.list.indexOf(S.pd)] = r.participant;
-    renderAll();
+    renderTable();
     $('#pDlg').close();
     // server versi lama mengabaikan file pengganti: jangan bilang berhasil
     if (file && r.participant.ktpUrl === S.pd.ktpUrl) toast('Data tersimpan, tetapi file KTP belum terganti. Coba lagi nanti.', 'error');
@@ -1126,7 +1131,7 @@ async function deleteP(p, btn) {
     clearIdCheck();
     S.list = S.list.filter(x => x !== p);
     if ($('#pDlg').open) $('#pDlg').close();
-    renderAll();
+    renderTable();
     toast(`Data ${p.nama} dihapus`, 'success');
   } catch (x) { toast(msgOf(x), 'error'); } finally { busy(btn, false); }
 }
@@ -1313,7 +1318,7 @@ async function onFormSave() {
     if (r.errors) return showFormErrors(r.errors);
     ID_CHECK[String(row.idKaryawan).trim()] = 'ID Karyawan sudah terdaftar';
     S.list.unshift(r.participant);
-    renderAll();
+    renderTable();
     toast(`Data ${r.participant.nama} tersimpan`, 'success');
     resetForm(true);
     window.scrollTo(0, 0);
@@ -1517,7 +1522,7 @@ async function onBulkSave() {
     await Promise.all([worker(), worker(), worker()]);
     if (!rows().length) addRows(5);
     renumber();
-    if (saved) renderAll();
+    if (saved) renderTable();
     const bad = filled.length - saved;
     const lines = [`${saved} peserta tersimpan.`];
     if (bad) lines.push(`${bad} baris perlu diperbaiki — sudah ditandai merah di tabel.`);
