@@ -233,7 +233,10 @@ td{padding:11px 16px;border-bottom:1px solid var(--border);vertical-align:middle
 .filters{display:flex;flex-wrap:wrap;gap:10px;padding:14px;align-items:center}
 .filters .search{flex:1 1 280px}
 .filters .btn{height:40px;flex:none}
-.filters .btn[disabled]{cursor:default}
+.f-active{flex:1 1 100%;display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--muted)}
+.f-active span{padding:2px 10px;border-radius:999px;background:var(--primary-soft);color:var(--primary-ink);font-weight:500}
+.f-active button{border:0;background:none;padding:4px 2px;border-radius:6px;color:var(--primary-ink);font-weight:500}
+.f-active button:hover{text-decoration:underline}
 .mf{position:relative;flex:0 1 170px;min-width:120px}
 .mf summary{display:block;line-height:38px;padding-right:32px;list-style:none;cursor:pointer;user-select:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mf summary::-webkit-details-marker{display:none}
@@ -434,7 +437,7 @@ dialog.pdlg{max-width:680px;padding:0;overflow:hidden}
             <details class="mf" data-filter="jabatan"></details>
             <details class="mf" data-filter="gender"></details>
             <button type="button" class="btn" id="fKtp" aria-pressed="false" title="Tampilkan peserta yang ID KTP atau file KTP-nya belum ada"><i data-ic="idcard"></i>Belum ada KTP</button>
-            <button type="button" class="btn" id="fReset" disabled><i data-ic="x"></i>Reset filter</button>
+            <div class="f-active" id="fActive" hidden>Filter aktif: <span id="fCount"></span><button type="button" id="fReset">Reset semua</button></div>
           </div>
           <div class="card flush">
             <div class="card-head">
@@ -941,8 +944,9 @@ function renderTable() {
   const noKtp = $('#fKtp').getAttribute('aria-pressed') === 'true';
   const items = S.list.filter(p => Object.keys(f).every(k => f[k].includes(p[k])) && (!noKtp || !p.ktpUrl || !p.ktpMask)
     && (!q || [p.nama, p.idKaryawan, p.depot, p.jabatan].join(' ').toLowerCase().includes(q)));
-  const filtered = q || noKtp || Object.keys(f).length;
-  $('#fReset').disabled = !filtered;
+  const filtered = Object.keys(f).length + (q ? 1 : 0) + (noKtp ? 1 : 0); // jumlah kriteria aktif
+  $('#fActive').hidden = !filtered;
+  $('#fCount').textContent = filtered + ' kriteria';
   // KPI mengikuti pencarian + filter
   $('#stTotal').textContent = items.length;
   $('#stL').textContent = items.filter(p => p.gender === 'Laki-laki').length;
