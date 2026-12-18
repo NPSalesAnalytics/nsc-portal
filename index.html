@@ -115,6 +115,10 @@ b,strong{font-weight:600}
 .only-opt,.hq-note{display:none}
 .ktp-opt .only-opt,.has-hq .hq-note{display:inline}
 .ktp-opt .not-opt{display:none}
+/* 1D THK & 1B Bahagia: ID Karyawan boleh kosong */
+.id-only{display:none}
+.id-opt .id-only{display:inline}
+.id-opt .id-not{display:none}
 input[type=file].input{padding:7px 10px}
 .hint{font-size:12px;color:var(--muted)}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}
@@ -463,7 +467,7 @@ dialog.pdlg{max-width:680px;padding:0;overflow:hidden}
                   <div class="err" id="e-depot" role="alert"></div>
                 </div>
                 <div class="field">
-                  <label for="f-idKaryawan">ID Karyawan <span class="req">*</span></label>
+                  <label for="f-idKaryawan">ID Karyawan <span class="req id-not">*</span><span class="sub id-only">(boleh kosong)</span></label>
                   <input class="input" id="f-idKaryawan" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="6 angka, contoh 012345">
                   <div class="err" id="e-idKaryawan" role="alert"></div>
                 </div>
@@ -665,6 +669,12 @@ const jabatanFor = depot => { const s = S.session; return s.jabatan[s.divisi[mat
 const isHQ = (depot, s = S.session) => s.divisi[depot] === 'HQ';
 /** HQ: ID KTP dan file KTP boleh menyusul. */
 const ktpOptional = depot => isHQ(matchDepot(depot));
+/** Depot yang ID Karyawan-nya boleh kosong (sama dengan ID_OPTIONAL di Validasi.js). */
+const NO_ID_DEPOTS = ['1D THK', '1B Bahagia'];
+const idOptional = depot => NO_ID_DEPOTS.includes(matchDepot(depot));
+/** Kunci ubah/hapus dari server (ID Karyawan, atau ID file KTP bila tanpa ID). */
+const refOf = p => p.ref || p.idKaryawan;
+const idText = p => (p.idKaryawan ? 'ID ' + p.idKaryawan : 'Tanpa ID');
 const normJabatan = (v, depot) => { v = String(v || '').trim(); return jabatanFor(depot).find(j => j !== LAIN && j.toLowerCase() === v.toLowerCase()) || v; };
 const options = list => list.map(x => `<option value="${esc(x)}">${esc(x)}</option>`).join('');
 const fillJabatanList = depot => { $('#jabatanList').innerHTML = options(jabatanFor(depot)); };
@@ -705,7 +715,7 @@ function verifyIds(ids) {
 }
 function checkField(f, v, depot) {
   v = String(v ?? '').trim();
-  if (!v) return f === 'ktp' && ktpOptional(depot) ? '' : REQUIRED[f];
+  if (!v) return (f === 'ktp' && ktpOptional(depot)) || (f === 'idKaryawan' && idOptional(depot)) ? '' : REQUIRED[f];
   if (f === 'depot' && !matchDepot(v)) return `Depot "${v}" di luar akses Anda`;
   if (f === 'gender' && !normGender(v)) return REQUIRED.gender;
   if (f === 'jabatan') {
@@ -984,8 +994,8 @@ function table(items, q) {
     const ktp = p.ktpUrl ? `<a class="btn btn-sm" href="${esc(p.ktpUrl)}" target="_blank" rel="noopener">${ic('idcard')}Lihat KTP</a>` : '';
     const edit = canEdit() ? `<button type="button" class="btn btn-sm btn-icon" data-act="edit" title="Ubah" aria-label="Ubah data ${esc(p.nama)}">${ic('edit')}</button><button type="button" class="btn btn-sm btn-icon btn-danger" data-act="del" title="Hapus" aria-label="Hapus ${esc(p.nama)}">${ic('trash')}</button>` : '';
     const acts = `<div class="acts">${ktp}${edit}</div>`;
-    return `<tr data-id="${esc(p.idKaryawan)}" tabindex="0" title="Klik untuk melihat detail">
-      <td><div class="person"><span class="avatar" style="background:${av.bg};color:${av.fg}">${esc(av.txt)}</span><div><b>${esc(p.nama)}</b><small>ID ${esc(p.idKaryawan)}</small></div></div></td>
+    return `<tr data-id="${esc(refOf(p))}" tabindex="0" title="Klik untuk melihat detail">
+      <td><div class="person"><span class="avatar" style="background:${av.bg};color:${av.fg}">${esc(av.txt)}</span><div><b>${esc(p.nama)}</b><small>${esc(idText(p))}</small></div></div></td>
       <td>${esc(p.depot)}</td>
       <td>${esc(p.jabatan)}</td>
       <td class="nw">${esc(p.gender)}</td>
@@ -995,8 +1005,8 @@ function table(items, q) {
   // HP: kartu ringkas, aksi lewat pop up (klik kartu / Lihat selengkapnya)
   const cards = items.map(p => {
     const av = avatarOf(p.nama);
-    return `<div class="pcard" data-id="${esc(p.idKaryawan)}" tabindex="0" role="button" aria-label="Lihat detail ${esc(p.nama)}">
-      <div class="top"><div class="person"><span class="avatar" style="background:${av.bg};color:${av.fg}">${esc(av.txt)}</span><div><b>${esc(p.nama)}</b><small>ID ${esc(p.idKaryawan)}</small></div></div><span class="pill">${esc(p.jabatan)}</span></div>
+    return `<div class="pcard" data-id="${esc(refOf(p))}" tabindex="0" role="button" aria-label="Lihat detail ${esc(p.nama)}">
+      <div class="top"><div class="person"><span class="avatar" style="background:${av.bg};color:${av.fg}">${esc(av.txt)}</span><div><b>${esc(p.nama)}</b><small>${esc(idText(p))}</small></div></div><span class="pill">${esc(p.jabatan)}</span></div>
       <dl class="info"><dt>Depot</dt><dd>${esc(p.depot)}</dd><dt>Gender</dt><dd>${esc(p.gender)}</dd><dt>Email</dt><dd>${esc(p.email || '—')}</dd></dl>
       <div class="bot"><span class="more">Lihat selengkapnya${ic('chevronRight')}</span></div></div>`;
   }).join('');
@@ -1009,7 +1019,7 @@ function onHomeClick(e) {
   else if (pg) { PG.page += +pg.dataset.page; renderTable(); $('#homeBox').closest('.card').scrollIntoView({ block: 'start' }); }
   const tr = e.target.closest('[data-id]');
   if (!tr || e.target.closest('a')) return; // Lihat KTP: buka link saja
-  const p = S.list.find(x => x.idKaryawan === tr.dataset.id), act = e.target.closest('[data-act]');
+  const p = S.list.find(x => refOf(x) === tr.dataset.id), act = e.target.closest('[data-act]');
   if (!p) return;
   if (act && act.dataset.act === 'del') deleteP(p, act);
   else openDetail(p, !!act);
@@ -1038,13 +1048,13 @@ function openDetail(p, edit) {
 function renderDetail(edit) {
   const p = S.pd, av = avatarOf(p.nama);
   const head = `<div class="pd-head"><span class="avatar" style="background:${av.bg};color:${av.fg}">${esc(av.txt)}</span>
-    <div class="grow"><h3 id="pdTitle">${edit ? 'Ubah data peserta' : esc(p.nama)}</h3><small class="sub">${edit ? esc(p.nama) + ' · ' : ''}ID ${esc(p.idKaryawan)} · ${esc(p.jabatan)}</small></div>
+    <div class="grow"><h3 id="pdTitle">${edit ? 'Ubah data peserta' : esc(p.nama)}</h3><small class="sub">${edit ? esc(p.nama) + ' · ' : ''}${esc(idText(p))} · ${esc(p.jabatan)}</small></div>
     <button type="button" class="btn btn-sm btn-icon" data-pd="close" aria-label="Tutup">${ic('x')}</button></div>`;
   let body, foot;
   if (!edit) {
     const it = (k, v) => `<div><dt>${k}</dt><dd>${v}</dd></div>`;
     body = `<dl class="pd-dl">
-      ${it('ID Karyawan', esc(p.idKaryawan))}${it('Jabatan', esc(p.jabatan))}
+      ${it('ID Karyawan', esc(p.idKaryawan || '—'))}${it('Jabatan', esc(p.jabatan))}
       ${it('Region · Depot', esc((p.region ? p.region + ' · ' : '') + p.depot))}${it('Gender', esc(p.gender))}
       ${it('Email Nippon', esc(p.email || '—'))}${it('No WhatsApp', esc(waShow(p.wa) || '—'))}
       ${it('Join Date', esc(fmtDate(p.joinDate)))}${it('Masa Kerja', esc(masaKerja(p.joinDate)))}${it('ID KTP (NIK)', esc(p.ktpMask || '—'))}
@@ -1104,7 +1114,7 @@ async function savePd() {
   busy(btn, true, 'Menyimpan…');
   try {
     const pick = $('#pd-file').files[0], file = pick ? await prepareKtpFile(pick) : null;
-    const r = await call('updateParticipant', S.pd.idKaryawan, row, file);
+    const r = await call('updateParticipant', refOf(S.pd), row, file);
     if (r.errors) {
       r.errors.forEach(m => { const hit = ERR_FIELD.find(([pre]) => m.startsWith(pre)); pdErr(hit ? hit[1] : 'idKaryawan', m); });
       return;
@@ -1122,10 +1132,10 @@ async function savePd() {
 }
 
 async function deleteP(p, btn) {
-  if (!(await ask('Hapus peserta?', `Data ${p.nama} (ID ${p.idKaryawan}) beserta file KTP-nya akan dihapus dan tidak bisa dikembalikan.`, 'Ya, hapus'))) return;
+  if (!(await ask('Hapus peserta?', `Data ${p.nama} (${idText(p)}) beserta file KTP-nya akan dihapus dan tidak bisa dikembalikan.`, 'Ya, hapus'))) return;
   busy(btn, true, btn.classList.contains('btn-icon') ? ' ' : 'Menghapus…');
   try {
-    await call('deleteParticipant', p.idKaryawan);
+    await call('deleteParticipant', refOf(p));
     clearIdCheck();
     S.list = S.list.filter(x => x !== p);
     if ($('#pDlg').open) $('#pDlg').close();
@@ -1154,7 +1164,7 @@ function initDetail() {
     if (LIVE[f]) { const v = LIVE[f](el.value); if (v !== el.value) el.value = v; }
     if (f === 'jabatan' && el.value === LAIN) { el.value = ''; el.placeholder = 'Ketik jabatan…'; }
     if (el.tagName === 'SELECT' || el.classList.contains('invalid')) pdCheck(f);
-    if (f === 'depot') { pdCheck('jabatan'); pdCheck('ktp'); pdFileCheck(); } // daftar jabatan + wajib KTP ikut berganti
+    if (f === 'depot') { pdCheck('idKaryawan'); pdCheck('jabatan'); pdCheck('ktp'); pdFileCheck(); } // wajib ID/KTP + daftar jabatan ikut depot
   });
   d.addEventListener('focusin', e => { if (e.target.id === 'pd-jabatan') fillJabatanList($('#pd-depot').value); });
   d.addEventListener('focusout', e => {
@@ -1216,6 +1226,7 @@ function fillFormJabatan() {
   sel.value = list.includes(old) ? old : '';
   onJabatanSel();
   $('#pForm').classList.toggle('ktp-opt', ktpOptional($('#f-depot').value));
+  $('#pForm').classList.toggle('id-opt', idOptional($('#f-depot').value));
 }
 function onJabatanSel() {
   const lain = $('#f-jabatanLain');
@@ -1258,7 +1269,7 @@ function onFormInput(e) {
   if (!f) return;
   if (LIVE[f]) { const v = LIVE[f](el.value); if (v !== el.value) el.value = v; }
   if (f === 'ktp') updateKtpCount();
-  if (f === 'depot') { fillFormJabatan(); ['jabatan', 'ktp', 'file'].forEach(x => $('#e-' + x).textContent && validateField(x)); }
+  if (f === 'depot') { fillFormJabatan(); ['idKaryawan', 'jabatan', 'ktp', 'file'].forEach(x => $('#e-' + x).textContent && validateField(x)); }
   if (el.id === 'f-jabatan' && el.value === LAIN) return setFieldErr('jabatan', ''); // lanjut ketik di kotak Lain
   // pilihan langsung diperiksa; ketikan diperiksa ulang begitu sudah ada tanda salah (hilang saat sudah benar)
   if (el.tagName === 'SELECT' || el.type === 'radio' || $('#e-' + f).textContent) validateField(f);
@@ -1632,7 +1643,7 @@ function init() {
     setCell(el, el.value);
     checkCell(el);
     if (el.dataset.col === '0') { // jabatan + wajib KTP ikut depot
-      if (cell(tb, 3).value) checkCell(cell(tb, 3));
+      for (const c of [1, 3]) if (cell(tb, c).value || cell(tb, c).classList.contains('invalid')) checkCell(cell(tb, c)); // ID & jabatan ikut depot
       if (!tb.querySelector('tr.msg').hidden) checkRow(tb);
     }
     if (el.dataset.col === '1') verifyIds([el.value]).then(() => { checkCell(el); if (!tb.querySelector('tr.msg').hidden) checkRow(tb); });
