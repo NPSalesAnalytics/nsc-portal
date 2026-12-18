@@ -670,7 +670,7 @@ const isHQ = (depot, s = S.session) => s.divisi[depot] === 'HQ';
 /** HQ: ID KTP dan file KTP boleh menyusul. */
 const ktpOptional = depot => isHQ(matchDepot(depot));
 /** Depot yang ID Karyawan-nya boleh kosong (sama dengan ID_OPTIONAL di Validasi.js). */
-const NO_ID_DEPOTS = ['1D THK', '1B Bahagia'];
+const NO_ID_DEPOTS = ['1D THK', '1B Bahagia', '5S Tanjung Pinang A', '5T Tanjung Pinang B'];
 const idOptional = depot => NO_ID_DEPOTS.includes(matchDepot(depot));
 /** Kunci ubah/hapus dari server (ID Karyawan, atau ID file KTP bila tanpa ID). */
 const refOf = p => p.ref || p.idKaryawan;
