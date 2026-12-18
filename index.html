@@ -119,6 +119,8 @@ b,strong{font-weight:600}
 .id-only{display:none}
 .id-opt .id-only{display:inline}
 .id-opt .id-not{display:none}
+.pas-only{display:none}
+.pas-opt .pas-only{display:inline}
 input[type=file].input{padding:7px 10px}
 .hint{font-size:12px;color:var(--muted)}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}
@@ -511,7 +513,7 @@ dialog.pdlg{max-width:680px;padding:0;overflow:hidden}
                   <div class="err" id="e-wa" role="alert"></div>
                 </div>
                 <div class="field">
-                  <label for="f-ktp">ID KTP (NIK)<span class="id-only"> / No Paspor</span> <span class="req not-opt">*</span><span class="sub only-opt">(boleh menyusul)</span></label>
+                  <label for="f-ktp">ID KTP (NIK)<span class="pas-only"> / No Paspor</span> <span class="req not-opt">*</span><span class="sub only-opt">(boleh menyusul)</span></label>
                   <input class="input" id="f-ktp" inputmode="numeric" autocomplete="off" placeholder="16 angka">
                   <span class="hint" id="ktpCount">0 / 16 angka</span>
                   <div class="err" id="e-ktp" role="alert"></div>
@@ -672,6 +674,8 @@ const ktpOptional = depot => isHQ(matchDepot(depot));
 /** Depot yang ID Karyawan-nya boleh kosong (sama dengan ID_OPTIONAL di Validasi.js). */
 const NO_ID_DEPOTS = ['1D THK', '1B Bahagia', '5S Tanjung Pinang A', '5T Tanjung Pinang B'];
 const idOptional = depot => NO_ID_DEPOTS.includes(matchDepot(depot));
+/** KTP boleh diganti nomor paspor (WNA): 4 depot tanpa ID + HQ. */
+const pasporOk = depot => idOptional(depot) || ktpOptional(depot);
 /** Kunci ubah/hapus dari server (ID Karyawan, atau ID file KTP bila tanpa ID). */
 const refOf = p => p.ref || p.idKaryawan;
 const idText = p => (p.idKaryawan ? 'ID ' + p.idKaryawan : 'Tanpa ID');
@@ -694,7 +698,7 @@ const cleanKtp = v => String(v || '').replace(/[\s.\-]/g, '').toUpperCase(); // 
 const PASPOR = /^(?=.*[A-Z])[A-Z0-9]{6,12}$|^\d{6,9}$/;
 /** Keyboard HP: angka untuk KTP, huruf juga bila depot boleh paspor. */
 const ktpKbd = (el, depot) => {
-  const o = idOptional(depot);
+  const o = pasporOk(depot);
   el.inputMode = o ? 'text' : 'numeric';
   if (!/^Kosongkan/.test(el.placeholder)) el.placeholder = o ? '16 angka / no paspor' : '16 angka';
 };
@@ -734,7 +738,7 @@ function checkField(f, v, depot) {
   if (f === 'idKaryawan' && ID_CHECK[v]) return ID_CHECK[v];
   if (f === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) return 'Email tidak valid';
   if (f === 'wa' && !/^8\d{7,12}$/.test(cleanWa(v))) return 'No WhatsApp tidak valid (contoh: 812 3456 7890)';
-  if (f === 'ktp' && !/^\d{16}$/.test(cleanKtp(v))) return !idOptional(depot) ? 'ID KTP harus 16 angka' : PASPOR.test(cleanKtp(v)) ? '' : 'ID KTP harus 16 angka, atau nomor paspor';
+  if (f === 'ktp' && !/^\d{16}$/.test(cleanKtp(v))) return !pasporOk(depot) ? 'ID KTP harus 16 angka' : PASPOR.test(cleanKtp(v)) ? '' : 'ID KTP harus 16 angka, atau nomor paspor';
   return '';
 }
 
@@ -1065,7 +1069,7 @@ function renderDetail(edit) {
       ${it('ID Karyawan', esc(p.idKaryawan || '—'))}${it('Jabatan', esc(p.jabatan))}
       ${it('Region · Depot', esc((p.region ? p.region + ' · ' : '') + p.depot))}${it('Gender', esc(p.gender))}
       ${it('Email Nippon', esc(p.email || '—'))}${it('No WhatsApp', esc(waShow(p.wa) || '—'))}
-      ${it('Join Date', esc(fmtDate(p.joinDate)))}${it('Masa Kerja', esc(masaKerja(p.joinDate)))}${it(idOptional(p.depot) ? 'ID KTP / Paspor' : 'ID KTP (NIK)', esc(p.ktpMask || '—'))}
+      ${it('Join Date', esc(fmtDate(p.joinDate)))}${it('Masa Kerja', esc(masaKerja(p.joinDate)))}${it(pasporOk(p.depot) ? 'ID KTP / Paspor' : 'ID KTP (NIK)', esc(p.ktpMask || '—'))}
       ${it('File KTP', p.ktpUrl ? `<a class="btn btn-sm" href="${esc(p.ktpUrl)}" target="_blank" rel="noopener">${ic('idcard')}Lihat KTP</a>` : '—')}
     </dl>`;
     const ed = canEdit();
@@ -1084,7 +1088,7 @@ function renderDetail(edit) {
       ${fld('gender', 'Gender', `<select class="input" id="pd-gender">${opt(['Laki-laki', 'Perempuan'], p.gender)}</select>`)}
       ${fld('email', 'Email Nippon', inp('email', p.email, ' type="email"'))}
       ${fld('wa', 'No WhatsApp', `<div class="addon"><span>+62</span>${inp('wa', cleanWa(p.wa), ' inputmode="tel"')}</div>`)}
-      ${fld('ktp', idOptional(p.depot) ? 'ID KTP / Paspor' : 'ID KTP (NIK)', inp('ktp', '', ` inputmode="${idOptional(p.depot) ? 'text' : 'numeric'}" placeholder="${p.ktpMask ? `Kosongkan jika tidak diubah (${esc(p.ktpMask.slice(-4))})` : idOptional(p.depot) ? '16 angka / no paspor' : '16 angka'}"`), false)}
+      ${fld('ktp', pasporOk(p.depot) ? 'ID KTP / Paspor' : 'ID KTP (NIK)', inp('ktp', '', ` inputmode="${pasporOk(p.depot) ? 'text' : 'numeric'}" placeholder="${p.ktpMask ? `Kosongkan jika tidak diubah (${esc(p.ktpMask.slice(-4))})` : pasporOk(p.depot) ? '16 angka / no paspor' : '16 angka'}"`), false)}
       ${fld('file', p.ktpUrl ? 'Ganti File KTP' : 'File KTP', `<input type="file" class="input" id="pd-file" accept="image/*,application/pdf">
         <span class="hint">${p.ktpUrl ? `Kosongkan jika tidak diganti · <a href="${esc(p.ktpUrl)}" target="_blank" rel="noopener">Lihat KTP saat ini</a>` : 'Foto atau PDF, maks 5 MB'}</span>`, false)}
       <button hidden></button></form>`;
@@ -1235,6 +1239,7 @@ function fillFormJabatan() {
   onJabatanSel();
   $('#pForm').classList.toggle('ktp-opt', ktpOptional($('#f-depot').value));
   $('#pForm').classList.toggle('id-opt', idOptional($('#f-depot').value));
+  $('#pForm').classList.toggle('pas-opt', pasporOk($('#f-depot').value));
   ktpKbd($('#f-ktp'), $('#f-depot').value);
   updateKtpCount();
 }
@@ -1291,7 +1296,7 @@ function onFormBlur(e) {
 }
 
 function updateKtpCount() {
-  const v = cleanKtp($('#f-ktp').value), n = v.replace(/\D/g, '').length, pas = /[A-Z]/.test(v) && idOptional($('#f-depot').value);
+  const v = cleanKtp($('#f-ktp').value), n = v.replace(/\D/g, '').length, pas = /[A-Z]/.test(v) && pasporOk($('#f-depot').value);
   $('#ktpCount').textContent = pas ? 'Nomor paspor' : `${n} / 16 angka`;
   $('#ktpCount').style.color = (pas ? PASPOR.test(v) : n === 16) ? 'var(--success)' : n > 16 ? 'var(--danger)' : '';
 }
