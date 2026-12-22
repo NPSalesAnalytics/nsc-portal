@@ -332,6 +332,37 @@ dialog.pdlg{max-width:680px;padding:0;overflow:hidden}
 .pd-foot{display:flex;align-items:center;gap:8px;padding:14px 22px;border-top:1px solid var(--border);background:#F8FAFC}
 .pd-foot .grow{flex:1}
 
+/* ---------- Ukuran baju & pengaturan ---------- */
+.app:not(.is-admin) .admin-only,.app.is-locked .add-only{display:none!important}
+.nav-label.admin-only{margin-top:14px}
+.lock-note{display:none;align-items:center;gap:12px;padding:14px 18px;margin-bottom:16px;background:var(--warning-soft);border-color:#FBE3B8;font-size:13.5px}
+.lock-note .ic{color:var(--warning);flex:none}
+.app.is-locked .lock-note{display:flex}
+.view > .card + .card{margin-top:16px}
+.sz-sum{display:flex;flex-wrap:wrap;align-items:center;gap:16px 24px}
+.sz-prog{flex:1 1 260px;font-size:13.5px}
+.sz-prog b{font-size:18px}
+.bar{height:8px;border-radius:99px;background:var(--border);margin-top:8px;overflow:hidden}
+.bar span{display:block;height:100%;width:0;background:var(--success);transition:width .3s}
+.sz-rekap{display:flex;flex-wrap:wrap;gap:6px}
+.sz-rekap span{border:1px solid var(--border-strong);border-radius:999px;padding:4px 12px;font-size:12.5px;background:#F8FAFC}
+.sz-ref img,#setImg img{display:block;max-width:100%;max-height:70vh;margin:0 auto;border-radius:10px}
+.sz-ref h2{margin:0 0 12px;font-size:14.5px;font-weight:600}
+.chk{display:inline-flex;align-items:center;gap:8px;font-size:13.5px;cursor:pointer}
+.chk input{width:18px;height:18px}
+.sz-row{display:flex;align-items:center;gap:12px;padding:10px 20px;border-bottom:1px solid var(--border)}
+.sz-row:last-child{border-bottom:0}
+.sz-row .person{flex:1;min-width:0}
+.sz-row select{width:130px;flex:none}
+.sz-ok{width:20px;flex:none;color:var(--success)}
+.switch{position:relative;flex:none;width:48px;height:28px;cursor:pointer}
+.switch input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.switch span{position:absolute;inset:0;border-radius:99px;background:var(--border-strong);transition:background .15s}
+.switch span::after{content:'';position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.2);transition:transform .15s}
+.switch input:checked + span{background:var(--primary)}
+.switch input:checked + span::after{transform:translateX(20px)}
+.switch input:focus-visible + span{outline:2px solid var(--primary);outline-offset:2px}
+
 /* ---------- Responsive ---------- */
 @media (max-width:960px){
   .pd-dl{grid-template-columns:1fr}
@@ -357,6 +388,8 @@ dialog.pdlg{max-width:680px;padding:0;overflow:hidden}
   /* HP: tabel diganti kartu ringkas */
   .table-wrap{display:none}
   .cards{display:flex}
+  .sz-row{padding:10px 14px}
+  .sz-row select{width:104px}
 }
 </style>
 
@@ -399,8 +432,11 @@ dialog.pdlg{max-width:680px;padding:0;overflow:hidden}
       <nav class="nav" aria-label="Menu utama">
         <div class="nav-label">MAIN</div>
         <button data-view="home" title="Beranda"><i data-ic="home"></i><span>Beranda</span></button>
-        <button data-view="bulk" title="Tambah Banyak Peserta"><i data-ic="sheet"></i><span>Tambah Banyak Peserta</span></button>
-        <button data-view="form" title="Tambah Satu Peserta"><i data-ic="userPlus"></i><span>Tambah Satu Peserta</span></button>
+        <button data-view="bulk" class="add-only" title="Tambah Banyak Peserta"><i data-ic="sheet"></i><span>Tambah Banyak Peserta</span></button>
+        <button data-view="form" class="add-only" title="Tambah Satu Peserta"><i data-ic="userPlus"></i><span>Tambah Satu Peserta</span></button>
+        <button data-view="ukuran" title="Ukuran Baju"><i data-ic="shirt"></i><span>Ukuran Baju</span></button>
+        <div class="nav-label admin-only">ADMIN</div>
+        <button data-view="setting" class="admin-only" title="Pengaturan"><i data-ic="sliders"></i><span>Pengaturan</span></button>
       </nav>
       <div class="usercard">
         <div class="avatar" id="meAvatar"></div>
@@ -420,6 +456,7 @@ dialog.pdlg{max-width:680px;padding:0;overflow:hidden}
       <main class="content" id="content">
         <!-- ===== Beranda ===== -->
         <section class="view" id="view-home" hidden>
+          <div class="card lock-note"><i data-ic="lock"></i><div><b>Pendaftaran sudah ditutup.</b> Data peserta hanya bisa dilihat. Ukuran baju tetap bisa diisi di menu <b>Ukuran Baju</b>.</div></div>
           <div class="stats">
             <div class="card stat">
               <div class="top">Total peserta<span class="badge" style="color:var(--primary)"><i data-ic="users"></i></span></div>
@@ -450,6 +487,41 @@ dialog.pdlg{max-width:680px;padding:0;overflow:hidden}
               <button class="btn btn-icon" id="refresh" aria-label="Muat ulang" title="Muat ulang"><i data-ic="refresh"></i></button>
             </div>
             <div id="homeBox"></div>
+          </div>
+        </section>
+
+        <!-- ===== Ukuran baju ===== -->
+        <section class="view" id="view-ukuran" hidden>
+          <div class="card sz-sum">
+            <div class="sz-prog"><div><b id="szDone">0</b> dari <b id="szTotal">0</b> peserta sudah diisi</div><div class="bar"><span id="szBar"></span></div></div>
+            <div class="sz-rekap" id="szRekap"></div>
+          </div>
+          <div class="card sz-ref" id="szRef"></div>
+          <div class="card filters">
+            <div class="search"><i data-ic="search"></i><input class="input" id="szQ" type="search" placeholder="Cari nama atau depot…" aria-label="Cari peserta"></div>
+            <label class="chk"><input type="checkbox" id="szTodo"> Hanya yang belum diisi</label>
+          </div>
+          <div class="card flush"><div id="szBox"></div></div>
+        </section>
+
+        <!-- ===== Pengaturan (Super Admin) ===== -->
+        <section class="view" id="view-setting" hidden>
+          <div class="card">
+            <div class="card-head">
+              <div class="step-icon"><i data-ic="lock"></i></div>
+              <div class="grow"><h2>Kunci data peserta</h2><p>Bila aktif, hanya Super Admin yang bisa menambah, mengubah, atau menghapus peserta. Pengisian Ukuran Baju tetap terbuka untuk semua.</p></div>
+              <label class="switch"><input type="checkbox" id="setLock" role="switch" aria-label="Kunci data peserta"><span></span></label>
+            </div>
+            <p class="sub" id="setLockTxt"></p>
+          </div>
+          <div class="card">
+            <div class="card-head">
+              <div class="step-icon"><i data-ic="shirt"></i></div>
+              <div class="grow"><h2>Referensi Ukuran Baju</h2><p>Gambar ini tampil di halaman Ukuran Baju. Upload baru menggantikan gambar lama.</p></div>
+              <button type="button" class="btn btn-primary" id="szUpBtn"><i data-ic="upload"></i>Upload gambar</button>
+              <input type="file" id="szUp" accept="image/*" hidden>
+            </div>
+            <div id="setImg"></div>
           </div>
         </section>
 
@@ -645,7 +717,9 @@ const IC = {
   arrowRight: '<line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/>',
   chevronRight: '<polyline points="9 18 15 12 9 6"/>',
   chevronLeft: '<polyline points="15 18 9 12 15 6"/>',
-  pin: '<path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/>'
+  pin: '<path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/>',
+  shirt: '<path d="M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z"/>',
+  sliders: '<line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/>'
 };
 const ic = n => `<span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${IC[n]}</svg></span>`;
 const paintIcons = (root = document) => root.querySelectorAll('[data-ic]').forEach(el => { el.outerHTML = ic(el.dataset.ic); });
@@ -827,6 +901,8 @@ function setSession(s) {
   s.depots.sort((a, b) => isHQ(b, s) - isHQ(a, s)); // departemen HQ di atas, sisanya urut seperti di sheet Depot
   S.session = s;
   $('#app').classList.toggle('has-hq', Object.values(s.divisi).includes('HQ'));
+  $('#app').classList.toggle('is-admin', !!s.isAdmin);
+  $('#app').classList.toggle('is-locked', !!s.locked && !s.isAdmin); // kunci: menu tambah + tombol ubah/hapus disembunyikan
   store.set('nsc_token', s.token);
   $('#meEmail').textContent = s.email;
   $('#meRole').textContent = s.role || (s.isAdmin ? 'Admin' : 'RSM');
@@ -889,7 +965,9 @@ async function logout() {
 const VIEWS = {
   home: { t: 'Beranda', s: 'Ringkasan peserta National Sales Conference di region Anda', i: 'home' },
   form: { t: 'Tambah Satu Peserta', s: 'Isi data satu orang beserta foto KTP, lalu tekan Simpan Peserta', i: 'userPlus' },
-  bulk: { t: 'Tambah Banyak Peserta', s: 'Copy-paste dari Excel atau upload file Excel', i: 'sheet' }
+  bulk: { t: 'Tambah Banyak Peserta', s: 'Copy-paste dari Excel atau upload file Excel', i: 'sheet' },
+  ukuran: { t: 'Ukuran Baju', s: 'Pilih ukuran baju tiap peserta di region Anda', i: 'shirt' },
+  setting: { t: 'Pengaturan', s: 'Kunci data peserta dan gambar referensi ukuran baju', i: 'sliders' }
 };
 function show(v) {
   $$('.view').forEach(el => { el.hidden = el.id !== 'view-' + v; });
@@ -899,6 +977,8 @@ function show(v) {
   $('#pageSub').textContent = VIEWS[v].s;
   $('#pageIcon').innerHTML = ic(VIEWS[v].i);
   $('#app').classList.remove('nav-open');
+  if (v === 'ukuran') renderUkuran();
+  if (v === 'setting') renderSetting();
   window.scrollTo(0, 0);
 }
 
@@ -962,6 +1042,7 @@ async function loadList() {
   try {
     S.list = await call('listMine');
     renderTable();
+    renderUkuran();
   } catch (e) {
     $('#homeBox').innerHTML = `<div class="empty">${esc(msgOf(e))}</div>`;
   }
@@ -991,8 +1072,83 @@ function renderTable() {
   $('#homeBox').innerHTML = html;
 }
 
-/** ASM hanya melihat dan menambah (server juga menolak ubah/hapus). */
-const canEdit = () => !/^asm$/i.test(S.session.role);
+/** ASM hanya melihat dan menambah; saat data dikunci hanya Super Admin (server juga menolak). */
+const canEdit = () => S.session.isAdmin || (!S.session.locked && !/^asm$/i.test(S.session.role));
+
+// ================= Ukuran baju =================
+const UKURAN = ['S', 'M', 'L', 'XL', 'XXL', 'XXXL'];
+const imgUrl = id => 'https://lh3.googleusercontent.com/d/' + encodeURIComponent(id);
+/** Progres + rekap per ukuran: selalu dari seluruh peserta yang bisa diakses. */
+function renderUkuranSum() {
+  const all = S.list, done = all.filter(p => p.ukuran).length;
+  $('#szDone').textContent = done;
+  $('#szTotal').textContent = all.length;
+  $('#szBar').style.width = (all.length ? (done / all.length) * 100 : 0) + '%';
+  $('#szRekap').innerHTML = UKURAN.map(u => `<span>${u} <b>${all.filter(p => p.ukuran === u).length}</b></span>`).join('');
+}
+function renderUkuran() {
+  renderUkuranSum();
+  const img = S.session && S.session.sizeImg;
+  $('#szRef').innerHTML = img ? `<h2>Referensi ukuran</h2><a href="${esc(imgUrl(img))}" target="_blank" rel="noopener" title="Buka ukuran penuh"><img src="${esc(imgUrl(img))}" alt="Referensi ukuran baju"></a>`
+    : '<p class="sub" style="margin:0">Gambar referensi ukuran belum diunggah admin.</p>';
+  const q = $('#szQ').value.trim().toLowerCase(), todo = $('#szTodo').checked;
+  const items = S.list.filter(p => (!todo || !p.ukuran) && (!q || (p.nama + ' ' + p.depot).toLowerCase().includes(q)));
+  const opts = u => '<option value="">— Pilih —</option>' + UKURAN.map(x => `<option${x === u ? ' selected' : ''}>${x}</option>`).join('');
+  $('#szBox').innerHTML = items.map(p => {
+    const av = avatarOf(p.nama);
+    return `<div class="sz-row" data-id="${esc(refOf(p))}">
+      <div class="person"><span class="avatar" style="background:${av.bg};color:${av.fg}">${esc(av.txt)}</span><div><b>${esc(p.nama)}</b><small>${esc(p.depot)} · ${esc(p.jabatan)}</small></div></div>
+      <select class="input" aria-label="Ukuran baju ${esc(p.nama)}">${opts(p.ukuran)}</select><span class="sz-ok"></span></div>`;
+  }).join('') || `<div class="empty">${S.list.length ? 'Tidak ada peserta yang cocok.' : 'Belum ada peserta.'}</div>`;
+}
+/** Pilih ukuran = langsung tersimpan. Gagal: kembali ke nilai lama. */
+async function onUkuranPick(e) {
+  const sel = e.target, row = sel.closest('.sz-row');
+  if (!row) return;
+  const p = S.list.find(x => refOf(x) === row.dataset.id), ok = row.querySelector('.sz-ok');
+  sel.disabled = true;
+  ok.innerHTML = '<span class="spin"></span>';
+  try {
+    p.ukuran = (await call('setUkuran', row.dataset.id, sel.value)).ukuran;
+    ok.innerHTML = ic('check');
+    renderUkuranSum(); // daftar tidak digambar ulang supaya baris tidak melompat
+  } catch (x) {
+    sel.value = p.ukuran || '';
+    ok.innerHTML = '';
+    toast(msgOf(x), 'error');
+  } finally { sel.disabled = false; }
+}
+
+// ================= Pengaturan (Super Admin) =================
+function renderSetting() {
+  const s = S.session;
+  $('#setLock').checked = !!s.locked;
+  $('#setLockTxt').textContent = s.locked ? 'Status: TERKUNCI. User selain Super Admin hanya bisa melihat data dan mengisi ukuran baju.' : 'Status: terbuka. Semua user bisa menambah peserta; ubah & hapus untuk semua kecuali ASM.';
+  $('#setImg').innerHTML = s.sizeImg ? `<img src="${esc(imgUrl(s.sizeImg))}" alt="Referensi ukuran baju">` : '<p class="sub" style="margin:0">Belum ada gambar.</p>';
+  $('#szUpBtn').lastChild.textContent = s.sizeImg ? 'Ganti gambar' : 'Upload gambar';
+}
+async function onLockToggle(e) {
+  const el = e.target;
+  el.disabled = true;
+  try {
+    S.session.locked = (await call('setLock', el.checked)).locked;
+    toast(S.session.locked ? 'Data peserta dikunci' : 'Kunci data dibuka', 'success');
+  } catch (x) { toast(msgOf(x), 'error'); }
+  el.disabled = false;
+  renderSetting();
+}
+async function onSizeChart(e) {
+  const f = e.target.files[0], btn = $('#szUpBtn');
+  e.target.value = '';
+  if (!f) return;
+  if (!/^image\//.test(f.type)) return toast('File harus berupa gambar', 'error');
+  busy(btn, true, 'Mengunggah…');
+  try {
+    S.session.sizeImg = (await call('uploadSizeChart', await prepareKtpFile(f))).sizeImg;
+    toast('Gambar referensi tersimpan', 'success');
+  } catch (x) { toast(msgOf(x), 'error'); } finally { busy(btn, false); }
+  renderSetting();
+}
 
 function table(items, q) {
   if (!items.length) {
@@ -1633,6 +1789,12 @@ function init() {
   $('#f-jabatan').addEventListener('change', onJabatanSel);
   $('#refresh').onclick = loadList;
   $('#homeBox').addEventListener('click', onHomeClick);
+  $('#szBox').addEventListener('change', onUkuranPick);
+  $('#szQ').addEventListener('input', renderUkuran);
+  $('#szTodo').addEventListener('change', renderUkuran);
+  $('#setLock').addEventListener('change', onLockToggle);
+  $('#szUpBtn').onclick = () => $('#szUp').click();
+  $('#szUp').addEventListener('change', onSizeChart);
   $('#homeBox').addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-id]')) { e.preventDefault(); onHomeClick(e); } });
   initDetail();
 
