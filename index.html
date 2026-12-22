@@ -348,13 +348,15 @@ dialog.pdlg{max-width:680px;padding:0;overflow:hidden}
 .sz-rekap span{border:1px solid var(--border-strong);border-radius:999px;padding:4px 12px;font-size:12.5px;background:#F8FAFC}
 .sz-ref img,#setImg img{display:block;max-width:100%;max-height:70vh;margin:0 auto;border-radius:10px}
 .sz-ref h2{margin:0 0 12px;font-size:14.5px;font-weight:600}
-.chk{display:inline-flex;align-items:center;gap:8px;font-size:13.5px;cursor:pointer}
-.chk input{width:18px;height:18px}
+.sz-row.changed{background:#F5F7FE}
+.sz-row.changed select{border-color:var(--primary);color:var(--primary-ink);font-weight:600}
+#view-ukuran{padding-bottom:84px}
+.sz-save{position:fixed;right:24px;bottom:24px;z-index:25;display:flex;align-items:center;gap:10px;padding:10px 12px 10px 18px;background:#fff;border:1px solid var(--border);border-radius:14px;box-shadow:0 10px 30px rgba(16,24,40,.16);font-size:13.5px}
+.sz-save > span{margin-right:6px}
 .sz-row{display:flex;align-items:center;gap:12px;padding:10px 20px;border-bottom:1px solid var(--border)}
 .sz-row:last-child{border-bottom:0}
 .sz-row .person{flex:1;min-width:0}
 .sz-row select{width:130px;flex:none}
-.sz-ok{width:20px;flex:none;color:var(--success)}
 .switch{position:relative;flex:none;width:48px;height:28px;cursor:pointer}
 .switch input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
 .switch span{position:absolute;inset:0;border-radius:99px;background:var(--border-strong);transition:background .15s}
@@ -389,6 +391,8 @@ dialog.pdlg{max-width:680px;padding:0;overflow:hidden}
   .table-wrap{display:none}
   .cards{display:flex}
   .sz-row{padding:10px 14px}
+  .sz-save{left:12px;right:12px;bottom:12px;padding-left:14px}
+  .sz-save > span{flex:1}
   .sz-row select{width:104px}
 }
 </style>
@@ -497,11 +501,21 @@ dialog.pdlg{max-width:680px;padding:0;overflow:hidden}
             <div class="sz-rekap" id="szRekap"></div>
           </div>
           <div class="card sz-ref" id="szRef"></div>
-          <div class="card filters">
+          <div class="card filters" id="szFilters">
             <div class="search"><i data-ic="search"></i><input class="input" id="szQ" type="search" placeholder="Cari nama atau depot…" aria-label="Cari peserta"></div>
-            <label class="chk"><input type="checkbox" id="szTodo"> Hanya yang belum diisi</label>
+            <details class="mf" data-filter="region"><summary class="input">Region</summary><div class="mf-list"></div></details>
+            <details class="mf" data-filter="depot"><summary class="input">Depot</summary><div class="mf-list"></div></details>
+            <details class="mf" data-filter="gender"><summary class="input">Gender</summary><div class="mf-list"></div></details>
+            <details class="mf" data-filter="ukuran"><summary class="input">Ukuran Baju</summary><div class="mf-list"></div></details>
+            <details class="mf" data-filter="statusUkuran"><summary class="input">Status Ukuran</summary><div class="mf-list"></div></details>
+            <div class="f-active" id="szActive" hidden>Filter aktif: <span id="szCount"></span><button type="button" id="szReset">Reset semua</button></div>
           </div>
           <div class="card flush"><div id="szBox"></div></div>
+          <div class="sz-save" id="szSaveBar" hidden role="status">
+            <span><b id="szPendN">0</b> ukuran belum disimpan</span>
+            <button type="button" class="btn" id="szCancel">Batal</button>
+            <button type="button" class="btn btn-primary" id="szSave"><i data-ic="save"></i>Simpan Ukuran</button>
+          </div>
         </section>
 
         <!-- ===== Pengaturan (Super Admin) ===== -->
@@ -736,7 +750,7 @@ const store = {
 const MAX_FILE = 5 * 1024 * 1024;
 const FIELDS = ['depot', 'idKaryawan', 'nama', 'jabatan', 'gender', 'email', 'wa', 'ktp'];
 const LABELS = ['Depot', 'ID Karyawan', 'Nama', 'Jabatan', 'Gender', 'Email Nippon', 'No WhatsApp', 'ID KTP'];
-const S = { session: null, list: [], formFile: null };
+const S = { session: null, list: [], formFile: null, szPending: new Map() }; // szPending: ref -> ukuran yang dipilih, belum disimpan
 // hanya dipakai bila server belum mengirim daftar dari sheet Jabatan
 const JABATAN = ['RSM', 'ASM', 'Kepala Depot', 'Sales Manager', 'Supervisor', 'Team Leader', 'Lain - lain'];
 const LAIN = 'Lain - lain';
@@ -954,7 +968,7 @@ async function logout() {
   if (rows().some(r => !isEmpty(r)) && !(await ask('Keluar?', 'Ada data di tabel yang belum disimpan dan akan hilang.', 'Ya, keluar'))) return;
   gs('logout', S.session && S.session.token).catch(() => {});
   store.set('nsc_token', null);
-  S.session = null; S.list = [];
+  S.session = null; S.list = []; S.szPending.clear();
   rows().forEach(r => r.remove());
   $('#app').hidden = true;
   $('#loginEmail').value = '';
@@ -972,7 +986,7 @@ const VIEWS = {
 function show(v) {
   $$('.view').forEach(el => { el.hidden = el.id !== 'view-' + v; });
   $$('.nav button').forEach(b => b.classList.toggle('active', b.dataset.view === v));
-  $('#content').classList.toggle('wide', v === 'bulk' || v === 'home');
+  $('#content').classList.toggle('wide', v === 'bulk' || v === 'home' || v === 'ukuran');
   $('#pageTitle').textContent = VIEWS[v].t;
   $('#pageSub').textContent = VIEWS[v].s;
   $('#pageIcon').innerHTML = ic(VIEWS[v].i);
@@ -994,37 +1008,39 @@ function avatarOf(name) {
 const waShow = wa => (wa ? '+62 ' + String(wa).replace(/^62/, '').replace(/^(\d{3})(\d{4})(\d+)$/, '$1 $2 $3') : '');
 const PG = { page: 1, size: 10 };
 const FILTERS = { region: 'Region', depot: 'Depot', jabatan: 'Jabatan', gender: 'Gender', statusKtp: 'KTP' };
+const SZ_FILTERS = { region: 'Region', depot: 'Depot', gender: 'Gender', ukuran: 'Ukuran Baju', statusUkuran: 'Status Ukuran' };
 /** Nilai peserta untuk satu filter. KTP dianggap ada bila nomor DAN filenya sudah terisi. */
-const val = (p, k) => (k !== 'statusKtp' ? p[k] : p.ktpUrl && p.ktpMask ? 'Sudah ada KTP' : 'Belum ada KTP');
+const val = (p, k) => (k === 'statusKtp' ? (p.ktpUrl && p.ktpMask ? 'Sudah ada KTP' : 'Belum ada KTP')
+  : k === 'statusUkuran' ? (p.ukuran ? 'Sudah ada' : 'Belum ada') : p[k]);
 
 /** Nilai yang dicentang di satu filter. */
-const picked = k => $$(`[data-filter="${k}"] input:checked`).map(i => i.value);
+const picked = (k, root) => $$(`[data-filter="${k}"] input:checked`, root).map(i => i.value);
 
-/** Peserta cocok dengan filter f; filter di `skip` diabaikan. */
-const match = (p, f, skip = []) => Object.keys(FILTERS).every(k => skip.includes(k) || !f[k].length || f[k].includes(val(p, k)))
+/** Peserta cocok dengan filter f; filter di `skip` diabaikan. defs = daftar filter halaman itu. */
+const match = (p, f, skip = [], defs = FILTERS) => Object.keys(defs).every(k => skip.includes(k) || !f[k].length || f[k].includes(val(p, k)))
   && (!f.q || [p.nama, p.idKaryawan, p.depot, p.jabatan].join(' ').toLowerCase().includes(f.q));
 
 /**
  * Baca filter aktif, lalu isi tiap daftar hanya dengan pilihan yang ada datanya menurut filter lain.
  * Region tidak dipersempit oleh Depot supaya region lain tetap bisa dipilih. Yang sudah dicentang tetap tampil.
  */
-function syncFilters() {
-  const f = { q: $('#q').value.trim().toLowerCase() };
-  Object.keys(FILTERS).forEach(k => { f[k] = picked(k).filter(v => S.list.some(p => val(p, k) === v)); });
+function syncFilters(root = $('#view-home'), defs = FILTERS, qEl = $('#q')) {
+  const f = { q: qEl.value.trim().toLowerCase() };
+  Object.keys(defs).forEach(k => { f[k] = picked(k, root).filter(v => S.list.some(p => val(p, k) === v)); });
   // ganti region: depot yang bukan di region itu otomatis dilepas
   if (f.region.length) f.depot = f.depot.filter(d => S.list.some(p => p.depot === d && f.region.includes(p.region)));
-  $$('[data-filter]').forEach(box => {
+  $$('[data-filter]', root).forEach(box => {
     const k = box.dataset.filter, v = f[k], sum = $('summary', box), list = $('.mf-list', box);
-    const rows = S.list.filter(p => match(p, f, k === 'region' ? ['region', 'depot'] : [k]));
+    const rows = S.list.filter(p => match(p, f, k === 'region' ? ['region', 'depot'] : [k], defs));
     const vals = [...new Set(rows.map(p => val(p, k)).filter(Boolean).concat(v))]
-      .sort((a, b) => (k === 'depot' ? isHQ(b) - isHQ(a) : 0) || a.localeCompare(b, 'id', { numeric: true }));
+      .sort((a, b) => (k === 'depot' ? isHQ(b) - isHQ(a) : k === 'ukuran' ? UKURAN.indexOf(a) - UKURAN.indexOf(b) : 0) || a.localeCompare(b, 'id', { numeric: true }));
     if (!list.firstChild || String(vals) !== String($$('input', list).map(i => i.value))) { // sama = jangan digambar ulang (fokus & scroll tetap)
       list.innerHTML = vals.map(x => `<label><input type="checkbox" value="${esc(x)}">${esc(x)}</label>`).join('') || '<label>Tidak ada data</label>';
     }
     $$('input', list).forEach(i => { i.checked = v.includes(i.value); });
-    sum.textContent = v.length > 1 ? `${FILTERS[k]} (${v.length})` : v[0] || FILTERS[k];
+    sum.textContent = v.length > 1 ? `${defs[k]} (${v.length})` : v[0] || defs[k];
     sum.title = v.join(', ');
-    sum.setAttribute('aria-label', `Filter ${FILTERS[k]}: ${v.join(', ') || 'semua'}`);
+    sum.setAttribute('aria-label', `Filter ${defs[k]}: ${v.join(', ') || 'semua'}`);
     sum.classList.toggle('on', !!v.length);
   });
   return f;
@@ -1032,7 +1048,7 @@ function syncFilters() {
 
 function resetFilters() {
   $('#q').value = '';
-  $$('[data-filter] input').forEach(i => { i.checked = false; });
+  $$('#view-home [data-filter] input').forEach(i => { i.checked = false; });
   PG.page = 1;
   renderTable();
 }
@@ -1091,32 +1107,45 @@ function renderUkuran() {
   const img = S.session && S.session.sizeImg;
   $('#szRef').innerHTML = img ? `<h2>Referensi ukuran</h2><a href="${esc(imgUrl(img))}" target="_blank" rel="noopener" title="Buka ukuran penuh"><img src="${esc(imgUrl(img))}" alt="Referensi ukuran baju"></a>`
     : '<p class="sub" style="margin:0">Gambar referensi ukuran belum diunggah admin.</p>';
-  const q = $('#szQ').value.trim().toLowerCase(), todo = $('#szTodo').checked;
-  const items = S.list.filter(p => (!todo || !p.ukuran) && (!q || (p.nama + ' ' + p.depot).toLowerCase().includes(q)));
+  const f = syncFilters($('#szFilters'), SZ_FILTERS, $('#szQ')), items = S.list.filter(p => match(p, f, [], SZ_FILTERS));
+  const n = Object.keys(SZ_FILTERS).filter(k => f[k].length).length + (f.q ? 1 : 0);
+  $('#szActive').hidden = !n;
+  $('#szCount').textContent = n + ' kriteria';
   const opts = u => '<option value="">— Pilih —</option>' + UKURAN.map(x => `<option${x === u ? ' selected' : ''}>${x}</option>`).join('');
   $('#szBox').innerHTML = items.map(p => {
-    const av = avatarOf(p.nama);
-    return `<div class="sz-row" data-id="${esc(refOf(p))}">
+    const av = avatarOf(p.nama), ref = refOf(p), pend = S.szPending.has(ref);
+    return `<div class="sz-row${pend ? ' changed' : ''}" data-id="${esc(ref)}">
       <div class="person"><span class="avatar" style="background:${av.bg};color:${av.fg}">${esc(av.txt)}</span><div><b>${esc(p.nama)}</b><small>${esc(p.depot)} · ${esc(p.jabatan)}</small></div></div>
-      <select class="input" aria-label="Ukuran baju ${esc(p.nama)}">${opts(p.ukuran)}</select><span class="sz-ok"></span></div>`;
-  }).join('') || `<div class="empty">${S.list.length ? 'Tidak ada peserta yang cocok.' : 'Belum ada peserta.'}</div>`;
+      <select class="input" aria-label="Ukuran baju ${esc(p.nama)}">${opts(pend ? S.szPending.get(ref) : p.ukuran)}</select></div>`;
+  }).join('') || `<div class="empty">${S.list.length ? 'Tidak ada peserta yang cocok dengan pencarian / filter.' : 'Belum ada peserta.'}</div>`;
+  renderSzBar();
 }
-/** Pilih ukuran = langsung tersimpan. Gagal: kembali ke nilai lama. */
-async function onUkuranPick(e) {
+const renderSzBar = () => { $('#szSaveBar').hidden = !S.szPending.size; $('#szPendN').textContent = S.szPending.size; };
+/** Pilih ukuran = dicatat dulu (belum disimpan). Kembali ke nilai tersimpan = batal untuk baris itu. */
+function onUkuranPick(e) {
   const sel = e.target, row = sel.closest('.sz-row');
   if (!row) return;
-  const p = S.list.find(x => refOf(x) === row.dataset.id), ok = row.querySelector('.sz-ok');
-  sel.disabled = true;
-  ok.innerHTML = '<span class="spin"></span>';
+  const ref = row.dataset.id, p = S.list.find(x => refOf(x) === ref);
+  if (sel.value === (p.ukuran || '')) S.szPending.delete(ref); else S.szPending.set(ref, sel.value);
+  row.classList.toggle('changed', S.szPending.has(ref));
+  renderSzBar();
+}
+/** Simpan semua ukuran yang dipilih dalam satu panggilan. */
+async function onUkuranSave() {
+  const items = [...S.szPending].map(([ref, ukuran]) => ({ ref, ukuran })), btn = $('#szSave');
+  busy(btn, true, 'Menyimpan…');
   try {
-    p.ukuran = (await call('setUkuran', row.dataset.id, sel.value)).ukuran;
-    ok.innerHTML = ic('check');
-    renderUkuranSum(); // daftar tidak digambar ulang supaya baris tidak melompat
-  } catch (x) {
-    sel.value = p.ukuran || '';
-    ok.innerHTML = '';
-    toast(msgOf(x), 'error');
-  } finally { sel.disabled = false; }
+    const r = await call('saveUkuran', items), failed = r.failed || [];
+    items.forEach(it => {
+      if (failed.includes(it.ref)) return;
+      const p = S.list.find(x => refOf(x) === it.ref);
+      if (p) p.ukuran = it.ukuran;
+      S.szPending.delete(it.ref);
+    });
+    if (failed.length) toast(`${r.saved} ukuran tersimpan, ${failed.length} gagal: data peserta tidak ditemukan. Muat ulang halaman.`, 'error');
+    else toast(`${r.saved} ukuran tersimpan`, 'success');
+  } catch (x) { toast(msgOf(x), 'error'); } finally { busy(btn, false); }
+  renderUkuran();
 }
 
 // ================= Pengaturan (Super Admin) =================
@@ -1791,7 +1820,11 @@ function init() {
   $('#homeBox').addEventListener('click', onHomeClick);
   $('#szBox').addEventListener('change', onUkuranPick);
   $('#szQ').addEventListener('input', renderUkuran);
-  $('#szTodo').addEventListener('change', renderUkuran);
+  $('#szFilters').addEventListener('change', e => { if (e.target.type === 'checkbox') renderUkuran(); });
+  $('#szReset').onclick = () => { $('#szQ').value = ''; $$('#szFilters input[type=checkbox]').forEach(i => { i.checked = false; }); renderUkuran(); };
+  $('#szSave').onclick = onUkuranSave;
+  $('#szCancel').onclick = () => { S.szPending.clear(); renderUkuran(); };
+  addEventListener('beforeunload', e => { if (S.szPending.size) { e.preventDefault(); e.returnValue = ''; } }); // ukuran belum disimpan
   $('#setLock').addEventListener('change', onLockToggle);
   $('#szUpBtn').onclick = () => $('#szUp').click();
   $('#szUp').addEventListener('change', onSizeChart);
