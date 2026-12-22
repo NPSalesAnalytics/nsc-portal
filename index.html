@@ -339,7 +339,7 @@ dialog.pdlg{max-width:680px;padding:0;overflow:hidden}
 .lock-note .ic{color:var(--warning);flex:none}
 .app.is-locked .lock-note{display:flex}
 .view > .card + .card{margin-top:16px}
-.sz-top{display:grid;grid-template-columns:minmax(0,1fr) 230px;gap:16px;margin-bottom:16px}
+.sz-top{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-bottom:16px}
 .sz-top.noimg{grid-template-columns:minmax(0,1fr)}
 .sz-top.noimg .sz-ref{display:none}
 .sz-sum{display:flex;flex-direction:column;justify-content:center;gap:18px}
@@ -347,14 +347,16 @@ dialog.pdlg{max-width:680px;padding:0;overflow:hidden}
 .sz-prog b{font-size:18px}
 .bar{height:8px;border-radius:99px;background:var(--border);margin-top:8px;overflow:hidden}
 .bar span{display:block;height:100%;width:0;background:var(--success);transition:width .3s}
-.sz-rekap{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
+.sz-rekap{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.sz-top.noimg .sz-rekap{grid-template-columns:repeat(6,minmax(0,1fr))}
 .sz-k{border:1px solid var(--border);border-radius:12px;padding:10px 14px;background:#F8FAFC}
 .sz-k small{display:block;color:var(--muted);font-size:12px;font-weight:600;letter-spacing:.02em}
 .sz-k b{display:block;font-size:24px;font-weight:600;line-height:1.25}
-.sz-ref{padding:12px}
+.sz-ref{padding:12px;display:flex;flex-direction:column}
 .sz-ref-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;font-size:13px}
-.sz-ref-img{aspect-ratio:1;display:grid;place-items:center;background:#F8FAFC;border-radius:10px;overflow:hidden}
-.sz-ref-img img{width:100%;height:100%;object-fit:contain;cursor:zoom-in}
+/* tinggi gambar mengikuti kartu KPI di kiri (gambar tidak menambah tinggi baris) */
+.sz-ref-img{position:relative;flex:1;min-height:220px;display:grid;place-items:center;background:#F8FAFC;border-radius:10px;overflow:hidden}
+.sz-ref-img img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;cursor:zoom-in}
 #setImg img{display:block;max-width:100%;max-height:320px;margin:0 auto;border-radius:10px;cursor:zoom-in}
 .img-dlg{border:0;padding:0;background:transparent;width:min(88vh,94vw,1100px);max-width:none;max-height:94vh;overflow:visible}
 .img-dlg::backdrop{background:rgba(15,23,42,.72)}
@@ -404,8 +406,8 @@ dialog.pdlg{max-width:680px;padding:0;overflow:hidden}
   .cards{display:flex}
   .sz-row{padding:10px 14px}
   .sz-top{grid-template-columns:minmax(0,1fr)}
-  .sz-rekap{grid-template-columns:repeat(3,minmax(0,1fr))}
-  .sz-ref-img{max-width:280px;margin:0 auto}
+  .sz-top.noimg .sz-rekap{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .sz-ref-img{min-height:300px}
   .sz-save{left:12px;right:12px;bottom:12px;padding-left:14px}
   .sz-save > span{flex:1}
   .sz-row select{width:104px}
