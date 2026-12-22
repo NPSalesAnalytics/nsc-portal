@@ -339,16 +339,27 @@ dialog.pdlg{max-width:680px;padding:0;overflow:hidden}
 .lock-note .ic{color:var(--warning);flex:none}
 .app.is-locked .lock-note{display:flex}
 .view > .card + .card{margin-top:16px}
-.sz-sum{display:flex;flex-wrap:wrap;align-items:center;gap:16px 24px}
-.sz-prog{flex:1 1 260px;font-size:13.5px}
+.sz-top{display:grid;grid-template-columns:minmax(0,1fr) 230px;gap:16px;margin-bottom:16px}
+.sz-top.noimg{grid-template-columns:minmax(0,1fr)}
+.sz-top.noimg .sz-ref{display:none}
+.sz-sum{display:flex;flex-direction:column;justify-content:center;gap:18px}
+.sz-prog{font-size:13.5px}
 .sz-prog b{font-size:18px}
 .bar{height:8px;border-radius:99px;background:var(--border);margin-top:8px;overflow:hidden}
 .bar span{display:block;height:100%;width:0;background:var(--success);transition:width .3s}
-.sz-rekap{display:flex;flex-wrap:wrap;gap:6px}
-.sz-rekap span{border:1px solid var(--border-strong);border-radius:999px;padding:4px 12px;font-size:12.5px;background:#F8FAFC}
-.sz-ref img,#setImg img{display:block;max-width:100%;max-height:70vh;margin:0 auto;border-radius:10px;cursor:zoom-in}
-.sz-ref img.full,#setImg img.full{max-height:none;cursor:zoom-out}
-.sz-ref h2{margin:0 0 12px;font-size:14.5px;font-weight:600}
+.sz-rekap{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
+.sz-k{border:1px solid var(--border);border-radius:12px;padding:10px 14px;background:#F8FAFC}
+.sz-k small{display:block;color:var(--muted);font-size:12px;font-weight:600;letter-spacing:.02em}
+.sz-k b{display:block;font-size:24px;font-weight:600;line-height:1.25}
+.sz-ref{padding:12px}
+.sz-ref-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;font-size:13px}
+.sz-ref-img{aspect-ratio:1;display:grid;place-items:center;background:#F8FAFC;border-radius:10px;overflow:hidden}
+.sz-ref-img img{width:100%;height:100%;object-fit:contain;cursor:zoom-in}
+#setImg img{display:block;max-width:100%;max-height:320px;margin:0 auto;border-radius:10px;cursor:zoom-in}
+.img-dlg{border:0;padding:0;background:transparent;width:min(88vh,94vw,1100px);max-width:none;max-height:94vh;overflow:visible}
+.img-dlg::backdrop{background:rgba(15,23,42,.72)}
+.img-dlg img{display:block;width:100%;height:auto;max-height:94vh;object-fit:contain;border-radius:12px;background:#fff}
+.img-dlg .btn{position:absolute;top:10px;right:10px}
 .sz-row.changed{background:#F5F7FE}
 .sz-row.changed select{border-color:var(--primary);color:var(--primary-ink);font-weight:600}
 #view-ukuran{padding-bottom:84px}
@@ -392,6 +403,9 @@ dialog.pdlg{max-width:680px;padding:0;overflow:hidden}
   .table-wrap{display:none}
   .cards{display:flex}
   .sz-row{padding:10px 14px}
+  .sz-top{grid-template-columns:minmax(0,1fr)}
+  .sz-rekap{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .sz-ref-img{max-width:280px;margin:0 auto}
   .sz-save{left:12px;right:12px;bottom:12px;padding-left:14px}
   .sz-save > span{flex:1}
   .sz-row select{width:104px}
@@ -497,11 +511,17 @@ dialog.pdlg{max-width:680px;padding:0;overflow:hidden}
 
         <!-- ===== Ukuran baju ===== -->
         <section class="view" id="view-ukuran" hidden>
-          <div class="card sz-sum">
-            <div class="sz-prog"><div><b id="szDone">0</b> dari <b id="szTotal">0</b> peserta sudah diisi</div><div class="bar"><span id="szBar"></span></div></div>
-            <div class="sz-rekap" id="szRekap"></div>
+          <div class="sz-top" id="szTop">
+            <div class="card sz-sum">
+              <div class="sz-prog"><div><b id="szDone">0</b> dari <b id="szTotal">0</b> peserta sudah diisi</div><div class="bar"><span id="szBar"></span></div></div>
+              <div class="sz-rekap" id="szRekap"></div>
+            </div>
+            <div class="card sz-ref">
+              <div class="sz-ref-head"><b>Referensi ukuran</b><button type="button" class="btn btn-sm btn-icon" id="szZoom" aria-label="Perbesar gambar referensi" title="Perbesar"><i data-ic="maximize"></i></button></div>
+              <div class="sz-ref-img" id="szRef"></div>
+            </div>
           </div>
-          <div class="card sz-ref" id="szRef"></div>
+          <dialog class="img-dlg" id="imgDlg" aria-label="Referensi ukuran baju"><img alt="Referensi ukuran baju"><button type="button" class="btn btn-icon" id="imgDlgX" aria-label="Tutup" title="Tutup"><i data-ic="x"></i></button></dialog>
           <div class="card filters" id="szFilters">
             <div class="search"><i data-ic="search"></i><input class="input" id="szQ" type="search" placeholder="Cari nama atau depot…" aria-label="Cari peserta"></div>
             <details class="mf" data-filter="region"><summary class="input">Region</summary><div class="mf-list"></div></details>
@@ -733,6 +753,7 @@ const IC = {
   chevronRight: '<polyline points="9 18 15 12 9 6"/>',
   chevronLeft: '<polyline points="15 18 9 12 15 6"/>',
   pin: '<path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/>',
+  maximize: '<polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/>',
   shirt: '<path d="M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z"/>',
   sliders: '<line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/>'
 };
@@ -1094,13 +1115,13 @@ const canEdit = () => S.session.isAdmin || (!S.session.locked && !/^asm$/i.test(
 
 // ================= Ukuran baju =================
 const UKURAN = ['S', 'M', 'L', 'XL', 'XXL', 'XXXL'];
-/** Gambar referensi diambil lewat server sekali per gambar, lalu disimpan di memori. Klik gambar = perbesar. */
+/** Gambar referensi diambil lewat server sekali per gambar, lalu disimpan di memori. Klik gambar / tombol = perbesar. */
 function renderSizeImg(box, none) {
   const id = (S.session && S.session.sizeImg) || '';
   if (box.dataset.id === id && box.firstChild) return; // sudah tampil, jangan digambar ulang tiap filter berubah
   box.dataset.id = id;
   if (!id) { box.innerHTML = `<p class="sub" style="margin:0">${none}</p>`; return; }
-  box.innerHTML = `${box.id === 'szRef' ? '<h2>Referensi ukuran</h2>' : ''}<div class="empty"><span class="spin"></span></div>`;
+  box.innerHTML = '<div class="empty"><span class="spin"></span></div>';
   if (!S.szImg || S.szImg.id !== id) S.szImg = { id, src: call('getSizeChart') };
   S.szImg.src.then(src => {
     if (box.dataset.id === id) box.lastChild.outerHTML = `<img src="${esc(src)}" alt="Referensi ukuran baju" title="Klik untuk memperbesar">`;
@@ -1110,18 +1131,19 @@ function renderSizeImg(box, none) {
     box.lastChild.outerHTML = `<p class="sub" style="margin:0">Gambar gagal dimuat: ${esc(msgOf(e))}</p>`;
   });
 }
-/** Progres + rekap per ukuran: selalu dari seluruh peserta yang bisa diakses. */
-function renderUkuranSum() {
-  const all = S.list, done = all.filter(p => p.ukuran).length;
+/** Progres + jumlah per ukuran, mengikuti pencarian + filter (ukuran yang belum disimpan tidak dihitung). */
+function renderUkuranSum(all) {
+  const done = all.filter(p => p.ukuran).length;
   $('#szDone').textContent = done;
   $('#szTotal').textContent = all.length;
   $('#szBar').style.width = (all.length ? (done / all.length) * 100 : 0) + '%';
-  $('#szRekap').innerHTML = UKURAN.map(u => `<span>${u} <b>${all.filter(p => p.ukuran === u).length}</b></span>`).join('');
+  $('#szRekap').innerHTML = UKURAN.map(u => `<div class="sz-k"><small>${u}</small><b>${all.filter(p => p.ukuran === u).length}</b></div>`).join('');
 }
 function renderUkuran() {
-  renderUkuranSum();
-  renderSizeImg($('#szRef'), 'Gambar referensi ukuran belum diunggah admin.');
+  $('#szTop').classList.toggle('noimg', !(S.session && S.session.sizeImg)); // belum ada gambar: KPI selebar penuh
+  renderSizeImg($('#szRef'), '');
   const f = syncFilters($('#szFilters'), SZ_FILTERS, $('#szQ')), items = S.list.filter(p => match(p, f, [], SZ_FILTERS));
+  renderUkuranSum(items);
   const n = Object.keys(SZ_FILTERS).filter(k => f[k].length).length + (f.q ? 1 : 0);
   $('#szActive').hidden = !n;
   $('#szCount').textContent = n + ' kriteria';
@@ -1839,7 +1861,14 @@ function init() {
   $('#szFilters').addEventListener('change', e => { if (e.target.type === 'checkbox') renderUkuran(); });
   $('#szReset').onclick = () => { $('#szQ').value = ''; $$('#szFilters input[type=checkbox]').forEach(i => { i.checked = false; }); renderUkuran(); };
   $('#szSave').onclick = onUkuranSave;
-  document.addEventListener('click', e => { if (e.target.matches('#szRef img, #setImg img')) e.target.classList.toggle('full'); });
+  document.addEventListener('click', e => { // perbesar gambar referensi
+    const img = e.target.closest('#szZoom') ? $('#szRef img') : e.target.matches('#szRef img, #setImg img') && e.target;
+    if (!img) return;
+    $('#imgDlg img').src = img.src;
+    $('#imgDlg').showModal();
+  });
+  $('#imgDlgX').onclick = () => $('#imgDlg').close();
+  $('#imgDlg').addEventListener('click', e => { if (e.target === $('#imgDlg')) $('#imgDlg').close(); }); // klik di luar gambar
   $('#szCancel').onclick = () => { S.szPending.clear(); renderUkuran(); };
   addEventListener('beforeunload', e => { if (S.szPending.size) { e.preventDefault(); e.returnValue = ''; } }); // ukuran belum disimpan
   $('#setLock').addEventListener('change', onLockToggle);
