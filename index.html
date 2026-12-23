@@ -784,9 +784,9 @@ const jabatanFor = depot => { const s = S.session; return s.jabatan[s.divisi[mat
 const isHQ = (depot, s = S.session) => s.divisi[depot] === 'HQ';
 /** HQ: ID KTP dan file KTP boleh menyusul. */
 const ktpOptional = depot => isHQ(matchDepot(depot));
-/** Depot yang ID Karyawan-nya boleh kosong (sama dengan ID_OPTIONAL di Validasi.js). */
+/** Depot yang ID Karyawan-nya boleh kosong: 4 depot (ID_OPTIONAL di Validasi.js) + HQ. */
 const NO_ID_DEPOTS = ['1D THK', '1B Bahagia', '5S Tanjung Pinang A', '5T Tanjung Pinang B'];
-const idOptional = depot => NO_ID_DEPOTS.includes(matchDepot(depot));
+const idOptional = depot => NO_ID_DEPOTS.includes(matchDepot(depot)) || ktpOptional(depot);
 /** KTP boleh diganti nomor paspor (WNA): 4 depot tanpa ID + HQ. */
 const pasporOk = depot => idOptional(depot) || ktpOptional(depot);
 /** Kunci ubah/hapus dari server (ID Karyawan, atau ID file KTP bila tanpa ID). */
