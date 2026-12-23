@@ -133,6 +133,8 @@ select.input,summary.input{appearance:none;background:#fff url("data:image/svg+x
 .addon{display:flex;align-items:stretch}
 .addon span{display:grid;place-items:center;padding:0 10px;border:1px solid var(--border-strong);border-right:0;border-radius:var(--r) 0 0 var(--r);background:#F8FAFC;color:var(--text-2);font-size:13px;font-weight:500}
 .addon .input{border-radius:0 var(--r) var(--r) 0}
+.addon.intl span{display:none}
+.addon.intl .input{border-radius:var(--r)}
 .err{color:var(--danger);font-size:12.5px;font-weight:500;display:flex;gap:6px;align-items:flex-start}
 .err .ic{width:15px;height:15px;margin-top:1px}
 .err:empty{display:none}
@@ -274,6 +276,7 @@ kbd{font-family:inherit;font-size:11.5px;font-weight:600;padding:1px 6px;border:
 .grid select.input{padding-right:18px;background-position:right 4px center;background-size:12px}
 .grid .addon span{padding:0 4px;font-size:11.5px;border-radius:8px 0 0 8px}
 .grid .addon .input{border-radius:0 8px 8px 0}
+.grid .addon.intl .input{border-radius:8px}
 .grid tbody.bad{background:#FFF7F7}
 .grid tbody.bad td.no{color:var(--danger)}
 .grid .msg td{border-top:0;padding-top:0;padding-bottom:8px}
@@ -618,7 +621,7 @@ dialog.pdlg{max-width:680px;padding:0;overflow:hidden}
                 <div class="field">
                   <label for="f-wa">No WhatsApp <span class="req">*</span></label>
                   <div class="addon"><span>+62</span><input class="input" id="f-wa" inputmode="tel" autocomplete="off" placeholder="812 3456 7890"></div>
-                  <span class="hint">Tanpa 0 di depan, contoh 812 3456 7890</span>
+                  <span class="hint">Tanpa 0 di depan, contoh 812 3456 7890<span class="only-opt">. Nomor luar negeri: ketik + dan kode negara, contoh +60 12 345 6789</span></span>
                   <div class="err" id="e-wa" role="alert"></div>
                 </div>
                 <div class="field">
@@ -803,7 +806,9 @@ const RULES = ic('alert') + `<div><b>Penting — siapa yang boleh didaftarkan</b
 const cleanWa = v => {
   const s = String(v || '').trim();
   if (/e/i.test(s)) return s; // 8,12E+11 dari Excel: biarkan, supaya ditandai salah
-  return s.replace(/\D/g, '').replace(/^62/, '').replace(/^0+/, '');
+  const d = s.replace(/\D/g, '');
+  if (s.startsWith('+') && !d.startsWith('62')) return '+' + d; // nomor luar negeri (khusus HQ, dicek di checkField)
+  return d.replace(/^62/, '').replace(/^0+/, '');
 };
 const cleanKtp = v => String(v || '').replace(/[\s.\-]/g, '').toUpperCase(); // 3,17E+15 tetap terlihat salah (ada , dan +)
 /** Paspor WNA (sama dengan PASPOR di Validasi.js), khusus depot tanpa ID. */
@@ -849,7 +854,13 @@ function checkField(f, v, depot) {
   if (f === 'idKaryawan' && !/^\d{6}$/.test(v)) return 'ID Karyawan harus 6 angka (contoh: 012345)';
   if (f === 'idKaryawan' && ID_CHECK[v]) return ID_CHECK[v];
   if (f === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) return 'Email tidak valid';
-  if (f === 'wa' && !/^8\d{7,12}$/.test(cleanWa(v))) return 'No WhatsApp tidak valid (contoh: 812 3456 7890)';
+  if (f === 'wa') {
+    const w = cleanWa(v);
+    if (w.startsWith('+')) {
+      if (!ktpOptional(depot)) return 'Nomor luar negeri hanya untuk depot HQ'; // HQ = depot yang KTP-nya boleh menyusul
+      if (!/^\+[1-9]\d{7,14}$/.test(w)) return 'Nomor luar negeri tidak valid (contoh: +60 12 345 6789)';
+    } else if (!/^8\d{7,12}$/.test(w)) return 'No WhatsApp tidak valid (contoh: 812 3456 7890)';
+  }
   if (f === 'ktp' && !/^\d{16}$/.test(cleanKtp(v))) return !pasporOk(depot) ? 'ID KTP harus 16 angka' : PASPOR.test(cleanKtp(v)) ? '' : 'ID KTP harus 16 angka, atau nomor paspor';
   return '';
 }
@@ -1029,7 +1040,9 @@ function avatarOf(name) {
   const txt = ((parts[0] || '?')[0] + (parts[1] ? parts[1][0] : '')).toUpperCase();
   return { bg: AV[h % AV.length][0], fg: AV[h % AV.length][1], txt };
 }
-const waShow = wa => (wa ? '+62 ' + String(wa).replace(/^62/, '').replace(/^(\d{3})(\d{4})(\d+)$/, '$1 $2 $3') : '');
+const waShow = wa => (!wa ? '' : /^62/.test(wa) ? '+62 ' + String(wa).replace(/^62/, '').replace(/^(\d{3})(\d{4})(\d+)$/, '$1 $2 $3') : '+' + wa);
+/** Nomor tersimpan -> isian kolom WA: Indonesia tanpa 62 (ada kotak +62), luar negeri dengan + di depan. */
+const waInput = wa => (!wa || /^62/.test(wa) ? cleanWa(wa) : '+' + wa);
 const PG = { page: 1, size: 10 };
 const FILTERS = { region: 'Region', depot: 'Depot', jabatan: 'Jabatan', gender: 'Gender', statusKtp: 'KTP' };
 const SZ_FILTERS = { region: 'Region', depot: 'Depot', gender: 'Gender', ukuran: 'Ukuran Baju', statusUkuran: 'Status Ukuran' };
@@ -1312,7 +1325,7 @@ function renderDetail(edit) {
       ${fld('jabatan', 'Jabatan', inp('jabatan', p.jabatan, ' list="jabatanList"'))}
       ${fld('gender', 'Gender', `<select class="input" id="pd-gender">${opt(['Laki-laki', 'Perempuan'], p.gender)}</select>`)}
       ${fld('email', 'Email Nippon', inp('email', p.email, ' type="email"'))}
-      ${fld('wa', 'No WhatsApp', `<div class="addon"><span>+62</span>${inp('wa', cleanWa(p.wa), ' inputmode="tel"')}</div>`)}
+      ${fld('wa', 'No WhatsApp', `<div class="addon${waInput(p.wa).startsWith('+') ? ' intl' : ''}"><span>+62</span>${inp('wa', waInput(p.wa), ' inputmode="tel"')}</div>`)}
       ${fld('ktp', pasporOk(p.depot) ? 'ID KTP / Paspor' : 'ID KTP (NIK)', inp('ktp', '', ` inputmode="${pasporOk(p.depot) ? 'text' : 'numeric'}" placeholder="${p.ktpMask ? `Kosongkan jika tidak diubah (${esc(p.ktpMask.slice(-4))})` : pasporOk(p.depot) ? '16 angka / no paspor' : '16 angka'}"`), false)}
       ${fld('file', p.ktpUrl ? 'Ganti File KTP' : 'File KTP', `<input type="file" class="input" id="pd-file" accept="image/*,application/pdf">
         <span class="hint">${p.ktpUrl ? `Kosongkan jika tidak diganti · <a href="${esc(p.ktpUrl)}" target="_blank" rel="noopener">Lihat KTP saat ini</a>` : 'Foto atau PDF, maks 5 MB'}</span>`, false)}
@@ -1550,6 +1563,7 @@ function resetForm(keepDepot = true) {
   setFormFile(null);
   clearFormErrors();
   updateKtpCount();
+  $('#f-wa').closest('.addon').classList.remove('intl');
   if (S.session) fillFormJabatan();
 }
 
@@ -1648,6 +1662,7 @@ function setCell(el, v) {
   v = String(v ?? '').trim();
   el.value = c === 0 ? matchDepot(v) || v : c === 3 ? normJabatan(v, depotOf(el)) : c === 4 ? normGender(v) || v
     : c === 6 ? cleanWa(v) : c === 7 ? cleanKtp(v) : v;
+  if (c === 6) el.closest('.addon').classList.toggle('intl', el.value.startsWith('+'));
   if (c === 0) ktpKbd(cell(el.closest('tbody'), 7), el.value);
 }
 const checkCell = el => mark(el, isEmpty(el.closest('tbody')) ? '' : checkField(FIELDS[+el.dataset.col], el.value, depotOf(el)));
@@ -1863,6 +1878,8 @@ function init() {
   $('#szFilters').addEventListener('change', e => { if (e.target.type === 'checkbox') renderUkuran(); });
   $('#szReset').onclick = () => { $('#szQ').value = ''; $$('#szFilters input[type=checkbox]').forEach(i => { i.checked = false; }); renderUkuran(); };
   $('#szSave').onclick = onUkuranSave;
+  // nomor diawali + (luar negeri): kotak +62 disembunyikan
+  document.addEventListener('input', e => { const a = e.target.closest && e.target.closest('.addon'); if (a) a.classList.toggle('intl', e.target.value.startsWith('+')); });
   document.addEventListener('click', e => { // perbesar gambar referensi
     const img = e.target.closest('#szZoom') ? $('#szRef img') : e.target.matches('#szRef img, #setImg img') && e.target;
     if (!img) return;
