@@ -335,7 +335,7 @@ dialog.pdlg{max-width:680px;padding:0;overflow:hidden}
 
 /* ---------- Ukuran baju & pengaturan ---------- */
 .app:not(.is-admin) .admin-only,.app.is-locked .add-only{display:none!important}
-.nav-label.admin-only{margin-top:14px}
+.nav-label.admin-only,.nav button + .nav-label{margin-top:14px}
 .lock-note{display:none;align-items:center;gap:12px;padding:14px 18px;margin-bottom:16px;background:var(--warning-soft);border-color:#FBE3B8;font-size:13.5px}
 .lock-note .ic{color:var(--warning);flex:none}
 .app.is-locked .lock-note{display:flex}
@@ -372,6 +372,34 @@ dialog.pdlg{max-width:680px;padding:0;overflow:hidden}
 .sz-row:last-child{border-bottom:0}
 .sz-row .person{flex:1;min-width:0}
 .sz-row select{width:130px;flex:none}
+.page-lock{display:flex;align-items:center;gap:12px;padding:14px 18px;margin-bottom:16px;background:var(--warning-soft);border-color:#FBE3B8;font-size:13.5px}
+.page-lock[hidden]{display:none}
+.page-lock .ic{color:var(--warning);flex:none}
+.tk-sum{display:flex;flex-direction:column;gap:18px}
+.page-lock + .card{margin-top:0}
+.tk-nsc{margin:12px 2px;font-size:13px}
+.tk-nsc[hidden] + .card{margin-top:16px}
+.tk-row{display:grid;grid-template-columns:minmax(170px,1.1fr) minmax(0,5fr);gap:6px 14px;align-items:center;padding:10px 20px;border-bottom:1px solid var(--border)}
+.tk-row:last-child{border-bottom:0}
+.tk-row.changed{background:#F5F7FE}
+.tk-row.bad{background:#FFF7F7}
+.tk-row .person{min-width:0}
+.tk-f{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
+.tk-f label{display:flex;flex-direction:column;gap:3px;min-width:0}
+.tk-f small{font-size:11px;color:var(--muted);font-weight:600}
+.tk-f .input{height:34px;font-size:12.5px;padding:0 6px}
+.tk-f select.input{padding-right:22px;background-position:right 4px center;background-size:14px}
+.tk-row:not(.own) .own{visibility:hidden}
+.tk-row .err{grid-column:2}
+.tk-row .err:empty{display:none}
+.lock-row{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--border)}
+.lock-row .grow{flex:1;min-width:0}
+.card-head + .lock-row{border-top:0;padding-top:0}
+.lock-row small{display:block;color:var(--muted);font-size:12.5px}
+.lock-st{font-size:12px;font-weight:600;color:var(--muted)}
+.lock-st.on{color:var(--danger)}
+.nsc-row{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap}
+.nsc-row label{display:flex;flex-direction:column;gap:4px;font-size:12.5px;font-weight:600}
 .switch{position:relative;flex:none;width:48px;height:28px;cursor:pointer}
 .switch input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
 .switch span{position:absolute;inset:0;border-radius:99px;background:var(--border-strong);transition:background .15s}
@@ -412,6 +440,10 @@ dialog.pdlg{max-width:680px;padding:0;overflow:hidden}
   .sz-save{left:12px;right:12px;bottom:12px;padding-left:14px}
   .sz-save > span{flex:1}
   .sz-row select{width:104px}
+  .tk-row{grid-template-columns:minmax(0,1fr);padding:12px 14px}
+  .tk-f{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .tk-row:not(.own) .own{display:none}
+  .tk-row .err{grid-column:1}
 }
 </style>
 
@@ -452,10 +484,13 @@ dialog.pdlg{max-width:680px;padding:0;overflow:hidden}
         <div><b>Nippon Paint</b><small>National Sales Conference</small></div>
       </div>
       <nav class="nav" aria-label="Menu utama">
-        <div class="nav-label">MAIN</div>
+        <div class="nav-label">KEPESERTAAN</div>
         <button data-view="home" title="Beranda"><i data-ic="home"></i><span>Beranda</span></button>
         <button data-view="bulk" class="add-only" title="Tambah Banyak Peserta"><i data-ic="sheet"></i><span>Tambah Banyak Peserta</span></button>
         <button data-view="form" class="add-only" title="Tambah Satu Peserta"><i data-ic="userPlus"></i><span>Tambah Satu Peserta</span></button>
+        <div class="nav-label">TICKETING</div>
+        <button data-view="tiket" title="Data Tiket"><i data-ic="plane"></i><span>Data Tiket</span></button>
+        <div class="nav-label">BAJU</div>
         <button data-view="ukuran" title="Ukuran Baju"><i data-ic="shirt"></i><span>Ukuran Baju</span></button>
         <div class="nav-label admin-only">ADMIN</div>
         <button data-view="setting" class="admin-only" title="Pengaturan"><i data-ic="sliders"></i><span>Pengaturan</span></button>
@@ -514,6 +549,7 @@ dialog.pdlg{max-width:680px;padding:0;overflow:hidden}
 
         <!-- ===== Ukuran baju ===== -->
         <section class="view" id="view-ukuran" hidden>
+          <div class="card page-lock" hidden><i data-ic="lock"></i><div>Halaman ini <b>dikunci</b> oleh Super Admin. Ukuran baju hanya bisa dilihat.</div></div>
           <div class="sz-top" id="szTop">
             <div class="card sz-sum">
               <div class="sz-prog"><div><b id="szDone">0</b> dari <b id="szTotal">0</b> peserta sudah diisi</div><div class="bar"><span id="szBar"></span></div></div>
@@ -542,15 +578,53 @@ dialog.pdlg{max-width:680px;padding:0;overflow:hidden}
           </div>
         </section>
 
+        <!-- ===== Data tiket ===== -->
+        <section class="view" id="view-tiket" hidden>
+          <div class="card page-lock" hidden><i data-ic="lock"></i><div>Halaman ini <b>dikunci</b> oleh Super Admin. Data tiket hanya bisa dilihat.</div></div>
+          <div class="card tk-sum">
+            <div class="sz-prog"><div><b id="tkDone">0</b> dari <b id="tkTotal">0</b> peserta data tiketnya lengkap</div><div class="bar"><span id="tkBar"></span></div></div>
+            <div class="sz-rekap" id="tkRekap"></div>
+          </div>
+          <div class="card filters" id="tkFilters">
+            <div class="search"><i data-ic="search"></i><input class="input" id="tkQ" type="search" placeholder="Cari nama atau depot…" aria-label="Cari peserta"></div>
+            <details class="mf" data-filter="region"><summary class="input">Region</summary><div class="mf-list"></div></details>
+            <details class="mf" data-filter="depot"><summary class="input">Depot</summary><div class="mf-list"></div></details>
+            <details class="mf" data-filter="statusTiket"><summary class="input">Status Tiket</summary><div class="mf-list"></div></details>
+            <details class="mf" data-filter="kotaBerangkat"><summary class="input">Kota Berangkat</summary><div class="mf-list"></div></details>
+            <details class="mf" data-filter="lengkap"><summary class="input">Kelengkapan</summary><div class="mf-list"></div></details>
+            <div class="f-active" id="tkActive" hidden>Filter aktif: <span id="tkCount"></span><button type="button" id="tkReset">Reset semua</button></div>
+          </div>
+          <p class="sub tk-nsc" id="tkNsc" hidden></p>
+          <div class="card flush"><div id="tkBox"></div></div>
+          <datalist id="maskapaiList"><option>Garuda Indonesia</option><option>Citilink</option><option>Lion Air</option><option>Batik Air</option><option>Super Air Jet</option><option>Sriwijaya Air</option><option>AirAsia</option><option>Wings Air</option><option>TransNusa</option><option>Pelita Air</option></datalist>
+          <div class="sz-save" id="tkSaveBar" hidden role="status">
+            <span><b id="tkPendN">0</b> peserta belum disimpan</span>
+            <button type="button" class="btn" id="tkCancel">Batal</button>
+            <button type="button" class="btn btn-primary" id="tkSave"><i data-ic="save"></i>Simpan Tiket</button>
+          </div>
+        </section>
+
         <!-- ===== Pengaturan (Super Admin) ===== -->
         <section class="view" id="view-setting" hidden>
           <div class="card">
             <div class="card-head">
               <div class="step-icon"><i data-ic="lock"></i></div>
-              <div class="grow"><h2>Kunci data peserta</h2><p>Bila aktif, hanya Super Admin yang bisa menambah, mengubah, atau menghapus peserta. Pengisian Ukuran Baju tetap terbuka untuk semua.</p></div>
-              <label class="switch"><input type="checkbox" id="setLock" role="switch" aria-label="Kunci data peserta"><span></span></label>
+              <div class="grow"><h2>Kunci halaman</h2><p>Halaman yang dikunci hanya bisa diubah oleh Super Admin. User lain tetap bisa melihat datanya.</p></div>
             </div>
-            <p class="sub" id="setLockTxt"></p>
+            <div class="lock-row"><div class="grow"><b>Kepesertaan</b><small>Tambah, ubah, dan hapus peserta</small></div><span class="lock-st"></span><label class="switch"><input type="checkbox" class="lock-sw" data-page="peserta" role="switch" aria-label="Kunci Kepesertaan"><span></span></label></div>
+            <div class="lock-row"><div class="grow"><b>Data Tiket</b><small>Isi dan ubah kota, tanggal, dan status tiket</small></div><span class="lock-st"></span><label class="switch"><input type="checkbox" class="lock-sw" data-page="tiket" role="switch" aria-label="Kunci Data Tiket"><span></span></label></div>
+            <div class="lock-row"><div class="grow"><b>Ukuran Baju</b><small>Pilih dan ubah ukuran baju</small></div><span class="lock-st"></span><label class="switch"><input type="checkbox" class="lock-sw" data-page="ukuran" role="switch" aria-label="Kunci Ukuran Baju"><span></span></label></div>
+          </div>
+          <div class="card">
+            <div class="card-head">
+              <div class="step-icon"><i data-ic="calendar"></i></div>
+              <div class="grow"><h2>Tanggal NSC</h2><p>Batas tanggal di Data Tiket: berangkat paling awal 3 hari sebelum mulai, pulang paling lambat 3 hari setelah selesai.</p></div>
+            </div>
+            <div class="nsc-row">
+              <label>Mulai<input type="date" class="input" id="nscStart"></label>
+              <label>Selesai<input type="date" class="input" id="nscEnd"></label>
+              <button type="button" class="btn btn-primary" id="nscSave"><i data-ic="save"></i>Simpan tanggal</button>
+            </div>
           </div>
           <div class="card">
             <div class="card-head">
@@ -757,6 +831,7 @@ const IC = {
   chevronLeft: '<polyline points="15 18 9 12 15 6"/>',
   pin: '<path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/>',
   maximize: '<polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/>',
+  plane: '<path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/>',
   shirt: '<path d="M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z"/>',
   sliders: '<line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/>'
 };
@@ -775,7 +850,7 @@ const store = {
 const MAX_FILE = 5 * 1024 * 1024;
 const FIELDS = ['depot', 'idKaryawan', 'nama', 'jabatan', 'gender', 'email', 'wa', 'ktp'];
 const LABELS = ['Depot', 'ID Karyawan', 'Nama', 'Jabatan', 'Gender', 'Email Nippon', 'No WhatsApp', 'ID KTP'];
-const S = { session: null, list: [], formFile: null, szPending: new Map() }; // szPending: ref -> ukuran yang dipilih, belum disimpan
+const S = { session: null, list: [], formFile: null, szPending: new Map(), tkPending: new Map() }; // szPending: ref -> ukuran yang dipilih, belum disimpan
 // hanya dipakai bila server belum mengirim daftar dari sheet Jabatan
 const JABATAN = ['RSM', 'ASM', 'Kepala Depot', 'Sales Manager', 'Supervisor', 'Team Leader', 'Lain - lain'];
 const LAIN = 'Lain - lain';
@@ -1008,7 +1083,7 @@ async function logout() {
   if (rows().some(r => !isEmpty(r)) && !(await ask('Keluar?', 'Ada data di tabel yang belum disimpan dan akan hilang.', 'Ya, keluar'))) return;
   gs('logout', S.session && S.session.token).catch(() => {});
   store.set('nsc_token', null);
-  S.session = null; S.list = []; S.szPending.clear();
+  S.session = null; S.list = []; S.szPending.clear(); S.tkPending.clear();
   rows().forEach(r => r.remove());
   $('#app').hidden = true;
   $('#loginEmail').value = '';
@@ -1021,17 +1096,19 @@ const VIEWS = {
   form: { t: 'Tambah Satu Peserta', s: 'Isi data satu orang beserta foto KTP, lalu tekan Simpan Peserta', i: 'userPlus' },
   bulk: { t: 'Tambah Banyak Peserta', s: 'Copy-paste dari Excel atau upload file Excel', i: 'sheet' },
   ukuran: { t: 'Ukuran Baju', s: 'Pilih ukuran baju tiap peserta di region Anda', i: 'shirt' },
-  setting: { t: 'Pengaturan', s: 'Kunci data peserta dan gambar referensi ukuran baju', i: 'sliders' }
+  tiket: { t: 'Data Tiket', s: 'Kota dan tanggal berangkat/pulang, serta status tiket tiap peserta', i: 'plane' },
+  setting: { t: 'Pengaturan', s: 'Kunci halaman, tanggal NSC, dan gambar referensi ukuran baju', i: 'sliders' }
 };
 function show(v) {
   $$('.view').forEach(el => { el.hidden = el.id !== 'view-' + v; });
   $$('.nav button').forEach(b => b.classList.toggle('active', b.dataset.view === v));
-  $('#content').classList.toggle('wide', v === 'bulk' || v === 'home' || v === 'ukuran');
+  $('#content').classList.toggle('wide', v === 'bulk' || v === 'home' || v === 'ukuran' || v === 'tiket');
   $('#pageTitle').textContent = VIEWS[v].t;
   $('#pageSub').textContent = VIEWS[v].s;
   $('#pageIcon').innerHTML = ic(VIEWS[v].i);
   $('#app').classList.remove('nav-open');
   if (v === 'ukuran') renderUkuran();
+  if (v === 'tiket') renderTiket();
   if (v === 'setting') renderSetting();
   window.scrollTo(0, 0);
 }
@@ -1048,10 +1125,13 @@ function avatarOf(name) {
 const waShow = wa => (!wa ? '' : /^62/.test(wa) ? '+62 ' + String(wa).replace(/^62/, '').replace(/^(\d{3})(\d{4})(\d+)$/, '$1 $2 $3') : '+' + String(wa).replace(CC, '$1 '));
 const PG = { page: 1, size: 10 };
 const FILTERS = { region: 'Region', depot: 'Depot', jabatan: 'Jabatan', gender: 'Gender', statusKtp: 'KTP' };
+const TK_FILTERS = { region: 'Region', depot: 'Depot', statusTiket: 'Status Tiket', kotaBerangkat: 'Kota Berangkat', lengkap: 'Kelengkapan' };
 const SZ_FILTERS = { region: 'Region', depot: 'Depot', gender: 'Gender', ukuran: 'Ukuran Baju', statusUkuran: 'Status Ukuran' };
 /** Nilai peserta untuk satu filter. KTP dianggap ada bila nomor DAN filenya sudah terisi. */
 const val = (p, k) => (k === 'statusKtp' ? (p.ktpUrl && p.ktpMask ? 'Sudah ada KTP' : 'Belum ada KTP')
-  : k === 'statusUkuran' ? (p.ukuran ? 'Sudah ada' : 'Belum ada') : p[k]);
+  : k === 'statusUkuran' ? (p.ukuran ? 'Sudah ada' : 'Belum ada')
+  : k === 'statusTiket' ? tk(p).status || 'Belum diisi' : k === 'kotaBerangkat' ? tk(p).kotaBerangkat
+  : k === 'lengkap' ? (tiketLengkap(tk(p)) ? 'Lengkap' : 'Belum lengkap') : p[k]);
 
 /** Nilai yang dicentang di satu filter. */
 const picked = (k, root) => $$(`[data-filter="${k}"] input:checked`, root).map(i => i.value);
@@ -1099,6 +1179,7 @@ async function loadList() {
     S.list = await call('listMine');
     renderTable();
     renderUkuran();
+    renderTiket();
   } catch (e) {
     $('#homeBox').innerHTML = `<div class="empty">${esc(msgOf(e))}</div>`;
   }
@@ -1160,6 +1241,8 @@ function renderUkuranSum(all) {
 function renderUkuran() {
   $('#szTop').classList.toggle('noimg', !(S.session && S.session.sizeImg)); // belum ada gambar: KPI selebar penuh
   renderSizeImg($('#szRef'), '');
+  const ro = pageLocked('ukuran');
+  $('#view-ukuran .page-lock').hidden = !ro;
   const f = syncFilters($('#szFilters'), SZ_FILTERS, $('#szQ')), items = S.list.filter(p => match(p, f, [], SZ_FILTERS));
   renderUkuranSum(items);
   const n = Object.keys(SZ_FILTERS).filter(k => f[k].length).length + (f.q ? 1 : 0);
@@ -1170,7 +1253,7 @@ function renderUkuran() {
     const av = avatarOf(p.nama), ref = refOf(p), pend = S.szPending.has(ref);
     return `<div class="sz-row${pend ? ' changed' : ''}" data-id="${esc(ref)}">
       <div class="person"><span class="avatar" style="background:${av.bg};color:${av.fg}">${esc(av.txt)}</span><div><b>${esc(p.nama)}</b><small>${esc(p.depot)} · ${esc(p.jabatan)}</small></div></div>
-      <select class="input" aria-label="Ukuran baju ${esc(p.nama)}">${opts(pend ? S.szPending.get(ref) : p.ukuran)}</select></div>`;
+      <select class="input" aria-label="Ukuran baju ${esc(p.nama)}"${ro ? ' disabled' : ''}>${opts(pend ? S.szPending.get(ref) : p.ukuran)}</select></div>`;
   }).join('') || `<div class="empty">${S.list.length ? 'Tidak ada peserta yang cocok dengan pencarian / filter.' : 'Belum ada peserta.'}</div>`;
   renderSzBar();
 }
@@ -1205,8 +1288,15 @@ async function onUkuranSave() {
 // ================= Pengaturan (Super Admin) =================
 function renderSetting() {
   const s = S.session;
-  $('#setLock').checked = !!s.locked;
-  $('#setLockTxt').textContent = s.locked ? 'Status: TERKUNCI. User selain Super Admin hanya bisa melihat data dan mengisi ukuran baju.' : 'Status: terbuka. Semua user bisa menambah peserta; ubah & hapus untuk semua kecuali ASM.';
+  const locks = s.locks || { peserta: !!s.locked };
+  $$('.lock-sw').forEach(el => {
+    el.checked = !!locks[el.dataset.page];
+    const st = el.closest('.lock-row').querySelector('.lock-st');
+    st.textContent = el.checked ? 'Terkunci' : 'Terbuka';
+    st.classList.toggle('on', el.checked);
+  });
+  $('#nscStart').value = (s.nsc || {}).start || '';
+  $('#nscEnd').value = (s.nsc || {}).end || '';
   renderSizeImg($('#setImg'), 'Belum ada gambar.');
   $('#szUpBtn').lastChild.textContent = s.sizeImg ? 'Ganti gambar' : 'Upload gambar';
 }
@@ -1214,12 +1304,114 @@ async function onLockToggle(e) {
   const el = e.target;
   el.disabled = true;
   try {
-    S.session.locked = (await call('setLock', el.checked)).locked;
-    toast(S.session.locked ? 'Data peserta dikunci' : 'Kunci data dibuka', 'success');
+    const r = await call('setLock', el.checked, el.dataset.page);
+    S.session.locked = r.locked;
+    S.session.locks = r.locks || { peserta: r.locked };
+    toast(`${el.closest('.lock-row').querySelector('b').textContent} ${el.checked ? 'dikunci' : 'dibuka'}`, 'success');
   } catch (x) { toast(msgOf(x), 'error'); }
   el.disabled = false;
   renderSetting();
 }
+async function onNscSave() {
+  const btn = $('#nscSave');
+  busy(btn, true, 'Menyimpan…');
+  try {
+    S.session.nsc = await call('setNscDates', $('#nscStart').value, $('#nscEnd').value);
+    toast('Tanggal NSC disimpan', 'success');
+  } catch (x) { toast(msgOf(x), 'error'); } finally { busy(btn, false); }
+  renderSetting();
+}
+
+// ================= Data tiket =================
+const TK_KEYS = ['kotaBerangkat', 'tglBerangkat', 'kotaPulang', 'tglPulang', 'status', 'maskapai', 'kode'];
+const TK_STATUS = ['Dibelikan panitia', 'Beli sendiri'], TK_SLACK = 3; // sama dengan TIKET_SLACK di Validasi.js
+const tk = p => p.tiket || {};
+/** Sama dengan tiketLengkap di Validasi.js. */
+const tiketLengkap = t => !!(t.kotaBerangkat && t.tglBerangkat && t.kotaPulang && t.tglPulang && t.status && (t.status !== 'Beli sendiri' || (t.maskapai && t.kode)));
+const addDays = (ymd, n) => { const d = new Date(ymd + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const dmy = ymd => ymd.split('-').reverse().join('/');
+/** Halaman dikunci Super Admin: user lain hanya melihat (server juga menolak). */
+const pageLocked = k => !S.session.isAdmin && !!(S.session.locks || {})[k];
+
+function tkRow(p, ro) {
+  const ref = refOf(p), t = S.tkPending.get(ref) || tk(p), av = avatarOf(p.nama), n = S.session.nsc || {}, kota = S.session.kota || [], dis = ro ? ' disabled' : '';
+  const sel = (k, list, ph) => `<select class="input" data-k="${k}"${dis}><option value="">${ph}</option>${list.concat(t[k] && !list.includes(t[k]) ? [t[k]] : [])
+    .map(x => `<option${x === t[k] ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select>`;
+  const date = (k, lo, hi) => `<input type="date" class="input" data-k="${k}" value="${esc(t[k] || '')}"${lo ? ` min="${lo}"` : ''}${hi ? ` max="${hi}"` : ''}${dis}>`;
+  const txt = (k, extra) => `<input class="input" data-k="${k}" value="${esc(t[k] || '')}" autocomplete="off"${extra}${dis}>`;
+  const f = (label, ctl, cls = '') => `<label${cls}><small>${label}</small>${ctl}</label>`, noKota = kota.length ? '— Kota —' : 'Daftar kota kosong';
+  return `<div class="tk-row${S.tkPending.has(ref) ? ' changed' : ''}${t.status === 'Beli sendiri' ? ' own' : ''}" data-id="${esc(ref)}">
+    <div class="person"><span class="avatar" style="background:${av.bg};color:${av.fg}">${esc(av.txt)}</span><div><b>${esc(p.nama)}</b><small>${esc(p.depot)} · ${esc(p.jabatan)}</small></div></div>
+    <div class="tk-f">${f('Berangkat dari', sel('kotaBerangkat', kota, noKota))}${f('Tgl berangkat', date('tglBerangkat', n.start && addDays(n.start, -TK_SLACK), n.start))}
+      ${f('Pulang ke', sel('kotaPulang', kota, noKota))}${f('Tgl pulang', date('tglPulang', n.end, n.end && addDays(n.end, TK_SLACK)))}
+      ${f('Status tiket', sel('status', TK_STATUS, '— Pilih —'))}${f('Maskapai', txt('maskapai', ' list="maskapaiList"'), ' class="own"')}${f('Kode booking', txt('kode', ' maxlength="10"'), ' class="own"')}</div>
+    <div class="err" role="alert"></div></div>`;
+}
+function renderTiket() {
+  if (!S.session) return;
+  const ro = pageLocked('tiket'), n = S.session.nsc || {};
+  $('#view-tiket .page-lock').hidden = !ro;
+  const f = syncFilters($('#tkFilters'), TK_FILTERS, $('#tkQ')), items = S.list.filter(p => match(p, f, [], TK_FILTERS));
+  const done = items.filter(p => tiketLengkap(tk(p))).length, cnt = s => items.filter(p => (tk(p).status || '') === s).length;
+  $('#tkDone').textContent = done;
+  $('#tkTotal').textContent = items.length;
+  $('#tkBar').style.width = (items.length ? (done / items.length) * 100 : 0) + '%';
+  $('#tkRekap').innerHTML = [['Dibelikan panitia', cnt(TK_STATUS[0])], ['Beli sendiri', cnt(TK_STATUS[1])], ['Status belum diisi', cnt('')]]
+    .map(([l, v]) => `<div class="sz-k"><small>${l}</small><b>${v}</b></div>`).join('');
+  const a = Object.keys(TK_FILTERS).filter(k => f[k].length).length + (f.q ? 1 : 0);
+  $('#tkActive').hidden = !a;
+  $('#tkCount').textContent = a + ' kriteria';
+  $('#tkNsc').hidden = !n.start;
+  if (n.start) $('#tkNsc').innerHTML = `${ic('calendar')} NSC <b>${dmy(n.start)}</b> s/d <b>${dmy(n.end)}</b>. Berangkat paling awal ${dmy(addDays(n.start, -TK_SLACK))}, pulang paling lambat ${dmy(addDays(n.end, TK_SLACK))}.`;
+  $('#tkBox').innerHTML = items.map(p => tkRow(p, ro)).join('') || `<div class="empty">${S.list.length ? 'Tidak ada peserta yang cocok dengan pencarian / filter.' : 'Belum ada peserta.'}</div>`;
+  renderTkBar();
+}
+const renderTkBar = () => { $('#tkSaveBar').hidden = !S.tkPending.size; $('#tkPendN').textContent = S.tkPending.size; };
+/** Isian berubah = dicatat dulu (belum disimpan). Kembali sama dengan yang tersimpan = batal untuk baris itu. */
+function onTiketInput(e) {
+  const el = e.target, row = el.closest('.tk-row'), k = el.dataset.k;
+  if (!row || !k) return;
+  if (k === 'kode') { const v = el.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); if (v !== el.value) el.value = v; }
+  const ref = row.dataset.id, p = S.list.find(x => refOf(x) === ref), t = Object.assign({}, S.tkPending.get(ref) || tk(p));
+  t[k] = el.value.trim();
+  if (k === 'status') {
+    row.classList.toggle('own', t.status === 'Beli sendiri');
+    if (t.status !== 'Beli sendiri') { t.maskapai = t.kode = ''; $$('.own input', row).forEach(i => { i.value = ''; }); } // dibelikan panitia: tanpa maskapai & kode
+  }
+  if (TK_KEYS.every(x => (t[x] || '') === (tk(p)[x] || ''))) S.tkPending.delete(ref); else S.tkPending.set(ref, t);
+  row.classList.toggle('changed', S.tkPending.has(ref));
+  row.classList.remove('bad');
+  $('.err', row).innerHTML = '';
+  renderTkBar();
+}
+/** Simpan semua perubahan dalam satu panggilan; satu baris salah = tidak ada yang disimpan, pesannya di bawah baris itu. */
+async function onTiketSave() {
+  const items = [...S.tkPending].map(([ref, t]) => Object.assign({ ref }, t)), btn = $('#tkSave');
+  busy(btn, true, 'Menyimpan…');
+  try {
+    const r = await call('saveTiket', items);
+    if (r.errors) {
+      r.errors.forEach(x => {
+        const row = $$('#tkBox .tk-row').find(el => el.dataset.id === x.ref);
+        if (!row) return;
+        row.classList.add('bad');
+        $('.err', row).innerHTML = ic('alert') + `<span>${esc(x.messages.join(' • '))}</span>`;
+      });
+      return toast(`Belum disimpan: ${r.errors.length} peserta perlu diperbaiki (lihat tulisan merah).`, 'error');
+    }
+    const failed = r.failed || [];
+    items.forEach(it => {
+      if (failed.includes(it.ref)) return;
+      const p = S.list.find(x => refOf(x) === it.ref);
+      if (p) p.tiket = S.tkPending.get(it.ref);
+      S.tkPending.delete(it.ref);
+    });
+    if (failed.length) toast(`${r.saved} tersimpan, ${failed.length} gagal: data peserta tidak ditemukan. Muat ulang halaman.`, 'error');
+    else toast(`Data tiket ${r.saved} peserta tersimpan`, 'success');
+    renderTiket();
+  } catch (x) { toast(msgOf(x), 'error'); } finally { busy(btn, false); }
+}
+
 async function onSizeChart(e) {
   const f = e.target.files[0], btn = $('#szUpBtn');
   e.target.value = '';
@@ -1881,7 +2073,6 @@ function init() {
   $('#szFilters').addEventListener('change', e => { if (e.target.type === 'checkbox') renderUkuran(); });
   $('#szReset').onclick = () => { $('#szQ').value = ''; $$('#szFilters input[type=checkbox]').forEach(i => { i.checked = false; }); renderUkuran(); };
   $('#szSave').onclick = onUkuranSave;
-  // nomor diawali + (luar negeri): kotak +62 disembunyikan
   // kotak kode negara: + dan angka saja; isian nomor di sebelahnya ikut diperiksa ulang
   document.addEventListener('input', e => { const el = e.target; if (!el.classList || !el.classList.contains('cc')) return; el.value = '+' + el.value.replace(/\D/g, '').slice(0, 3); el.nextElementSibling.dispatchEvent(new Event('input', { bubbles: true })); });
   document.addEventListener('focusout', e => { const el = e.target, k = el.previousElementSibling; if (k && k.classList.contains('cc') && el.value.trim().startsWith('+')) putWa(el, el.value); });
@@ -1894,8 +2085,15 @@ function init() {
   $('#imgDlgX').onclick = () => $('#imgDlg').close();
   $('#imgDlg').addEventListener('click', e => { if (e.target === $('#imgDlg')) $('#imgDlg').close(); }); // klik di luar gambar
   $('#szCancel').onclick = () => { S.szPending.clear(); renderUkuran(); };
-  addEventListener('beforeunload', e => { if (S.szPending.size) { e.preventDefault(); e.returnValue = ''; } }); // ukuran belum disimpan
-  $('#setLock').addEventListener('change', onLockToggle);
+  addEventListener('beforeunload', e => { if (S.szPending.size || S.tkPending.size) { e.preventDefault(); e.returnValue = ''; } }); // ukuran / tiket belum disimpan
+  $$('.lock-sw').forEach(el => el.addEventListener('change', onLockToggle));
+  $('#nscSave').onclick = onNscSave;
+  $('#tkBox').addEventListener('input', onTiketInput);
+  $('#tkQ').addEventListener('input', renderTiket);
+  $('#tkFilters').addEventListener('change', e => { if (e.target.type === 'checkbox') renderTiket(); });
+  $('#tkReset').onclick = () => { $('#tkQ').value = ''; $$('#tkFilters input[type=checkbox]').forEach(i => { i.checked = false; }); renderTiket(); };
+  $('#tkCancel').onclick = () => { S.tkPending.clear(); renderTiket(); };
+  $('#tkSave').onclick = onTiketSave;
   $('#szUpBtn').onclick = () => $('#szUp').click();
   $('#szUp').addEventListener('change', onSizeChart);
   $('#homeBox').addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-id]')) { e.preventDefault(); onHomeClick(e); } });
