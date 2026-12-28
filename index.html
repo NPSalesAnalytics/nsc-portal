@@ -129,7 +129,7 @@ input[type=file].input{padding:7px 10px}
 .input:hover{border-color:#C3CAD8}
 .input:focus{border-color:var(--primary);box-shadow:var(--ring);outline:none}
 .input.invalid{border-color:var(--danger);background:#FFFBFB}
-select.input,summary.input{appearance:none;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%2364748B' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' viewBox='0 0 24 24'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E") right 10px center/16px no-repeat;padding-right:32px}
+select.input,summary.input,.input.combo{appearance:none;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%2364748B' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' viewBox='0 0 24 24'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E") right 10px center/16px no-repeat;padding-right:32px}
 .addon{display:flex;align-items:stretch}
 .addon .cc{width:54px;flex:none;text-align:center;font:inherit;padding:0 4px;border:1px solid var(--border-strong);border-right:0;border-radius:var(--r) 0 0 var(--r);background:#F8FAFC;color:var(--text-2);font-size:13px;font-weight:500}
 .addon .input{border-radius:0 var(--r) var(--r) 0}
@@ -370,7 +370,6 @@ dialog.pdlg{max-width:680px;padding:0;overflow:hidden}
 .sz-save > span{margin-right:6px}
 .sz-row{display:flex;align-items:center;gap:12px;padding:10px 20px;border-bottom:1px solid var(--border)}
 .sz-row:last-child{border-bottom:0}
-.sz-head{background:#F8FAFC;border-radius:var(--r-card) var(--r-card) 0 0;font-size:12px;font-weight:600;color:var(--muted);padding-top:12px;padding-bottom:12px}
 .sz-head > span:last-child{width:130px;flex:none}
 .sz-row + .pager{border-top:0}
 .sz-row .person{flex:1;min-width:0}
@@ -383,7 +382,7 @@ dialog.pdlg{max-width:680px;padding:0;overflow:hidden}
 .tk-nsc{margin:12px 2px;font-size:13px}
 .tk-nsc[hidden] + .card{margin-top:16px}
 .tk-row,.tk-head{display:grid;grid-template-columns:minmax(170px,1.1fr) minmax(0,5fr);gap:6px 14px;align-items:center;padding:10px 20px;border-bottom:1px solid var(--border)}
-.tk-head{padding-top:12px;padding-bottom:12px;background:#F8FAFC;border-radius:var(--r-card) var(--r-card) 0 0;font-size:12px;font-weight:600;color:var(--muted)}
+.tk-head,.sz-head{padding-top:11px;padding-bottom:11px;background:#F8FAFC;font-size:11px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.05em} /* sama dengan judul kolom tabel Beranda */
 .tk-f small{display:none} /* desktop: judul kolom di baris header */
 .tk-row + .pager{border-top:0}
 .tk-row.changed{background:#F5F7FE}
@@ -395,7 +394,8 @@ dialog.pdlg{max-width:680px;padding:0;overflow:hidden}
 .tk-f label{display:flex;flex-direction:column;gap:3px;min-width:0}
 .tk-f small{font-size:11px;color:var(--muted);font-weight:600}
 .tk-f .input{height:34px;font-size:12.5px;padding:0 6px}
-.tk-f select.input{padding-right:22px;background-position:right 4px center;background-size:14px}
+.input.combo::-webkit-calendar-picker-indicator{opacity:0;cursor:pointer} /* panah sendiri, area klik daftar tetap */
+.tk-f select.input,.tk-f .combo{padding-right:22px;background-position:right 4px center;background-size:14px}
 .tk-row:not(.own) .own{visibility:hidden}
 .tk-row .err{grid-column:2}
 .tk-row .err:empty{display:none}
@@ -579,7 +579,13 @@ dialog.pdlg{max-width:680px;padding:0;overflow:hidden}
             <details class="mf" data-filter="statusUkuran"><summary class="input">Status Ukuran</summary><div class="mf-list"></div></details>
             <div class="f-active" id="szActive" hidden>Filter aktif: <span id="szCount"></span><button type="button" id="szReset">Reset semua</button></div>
           </div>
-          <div class="card flush"><div id="szBox"></div></div>
+          <div class="card flush">
+            <div class="card-head">
+              <div class="step-icon"><i data-ic="shirt"></i></div>
+              <div class="grow"><h2>Ukuran baju peserta</h2><p>Pilih ukuran tiap peserta, lalu tekan Simpan Ukuran di kanan bawah</p></div>
+            </div>
+            <div id="szBox"></div>
+          </div>
           <div class="sz-save" id="szSaveBar" hidden role="status">
             <span><b id="szPendN">0</b> ukuran belum disimpan</span>
             <button type="button" class="btn" id="szCancel">Batal</button>
@@ -604,7 +610,14 @@ dialog.pdlg{max-width:680px;padding:0;overflow:hidden}
             <div class="f-active" id="tkActive" hidden>Filter aktif: <span id="tkCount"></span><button type="button" id="tkReset">Reset semua</button></div>
           </div>
           <p class="sub tk-nsc" id="tkNsc" hidden></p>
-          <div class="card flush"><div id="tkBox"></div></div>
+          <div class="card flush">
+            <div class="card-head">
+              <div class="step-icon"><i data-ic="plane"></i></div>
+              <div class="grow"><h2>Data tiket peserta</h2><p>Isi perjalanan tiap peserta, lalu tekan Simpan Tiket di kanan bawah</p></div>
+            </div>
+            <div id="tkBox"></div>
+          </div>
+          <datalist id="kotaList"></datalist>
           <datalist id="maskapaiList"><option>Garuda Indonesia</option><option>Citilink</option><option>Lion Air</option><option>Batik Air</option><option>Super Air Jet</option><option>Sriwijaya Air</option><option>AirAsia</option><option>Wings Air</option><option>TransNusa</option><option>Pelita Air</option></datalist>
           <div class="sz-save" id="tkSaveBar" hidden role="status">
             <span><b id="tkPendN">0</b> peserta belum disimpan</span>
@@ -1362,11 +1375,12 @@ function tkRow(p, ro) {
     .map(x => `<option${x === t[k] ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select>`;
   const date = (k, lo, hi) => `<input type="date" class="input" data-k="${k}" value="${esc(t[k] || '')}"${lo ? ` min="${lo}"` : ''}${hi ? ` max="${hi}"` : ''}${dis}>`;
   const txt = (k, extra) => `<input class="input" data-k="${k}" value="${esc(t[k] || '')}" autocomplete="off"${extra}${dis}>`;
-  const f = (label, ctl, cls = '') => `<label${cls}><small>${label}</small>${ctl}</label>`, noKota = kota.length ? '— Kota —' : 'Daftar kota kosong';
+  const f = (label, ctl, cls = '') => `<label${cls}><small>${label}</small>${ctl}</label>`;
+  const city = k => `<input class="input combo" data-k="${k}" list="kotaList" value="${esc(t[k] || '')}" autocomplete="off" placeholder="${kota.length ? 'Ketik / pilih kota' : 'Daftar kota kosong'}"${dis}>`; // ketik untuk mencari, atau pilih dari daftar
   return `<div class="tk-row${S.tkPending.has(ref) ? ' changed' : ''}${t.status === 'Beli sendiri' ? ' own' : ''}" data-id="${esc(ref)}">
     <div class="person"><span class="avatar" style="background:${av.bg};color:${av.fg}">${esc(av.txt)}</span><div><b>${esc(p.nama)}</b><small>${esc(p.depot)} · ${esc(p.jabatan)}</small></div></div>
-    <div class="tk-f">${f('Berangkat dari', sel('kotaBerangkat', kota, noKota))}${f('Tgl berangkat', date('tglBerangkat', n.start && addDays(n.start, -TK_SLACK), n.start))}
-      ${f('Pulang ke', sel('kotaPulang', kota, noKota))}${f('Tgl pulang', date('tglPulang', n.end, n.end && addDays(n.end, TK_SLACK)))}
+    <div class="tk-f">${f('Berangkat dari', city('kotaBerangkat'))}${f('Tgl berangkat', date('tglBerangkat', n.start && addDays(n.start, -TK_SLACK), n.start))}
+      ${f('Pulang ke', city('kotaPulang'))}${f('Tgl pulang', date('tglPulang', n.end, n.end && addDays(n.end, TK_SLACK)))}
       ${f('Status tiket', sel('status', TK_STATUS, '— Pilih —'))}${f('Maskapai', txt('maskapai', ' list="maskapaiList"'), ' class="own"')}${f('Kode booking', txt('kode', ' maxlength="10"'), ' class="own"')}</div>
     <div class="err" role="alert"></div></div>`;
 }
@@ -1374,6 +1388,7 @@ function renderTiket() {
   if (!S.session) return;
   const ro = pageLocked('tiket'), n = S.session.nsc || {};
   $('#view-tiket .page-lock').hidden = !ro;
+  $('#kotaList').innerHTML = (S.session.kota || []).map(k => `<option value="${esc(k)}">`).join('');
   const f = syncFilters($('#tkFilters'), TK_FILTERS, $('#tkQ')), items = S.list.filter(p => match(p, f, [], TK_FILTERS));
   const done = items.filter(p => tiketLengkap(tk(p))).length, cnt = s => items.filter(p => (tk(p).status || '') === s).length;
   $('#tkDone').textContent = done;
@@ -1399,6 +1414,11 @@ function onTiketInput(e) {
   const el = e.target, row = el.closest('.tk-row'), k = el.dataset.k;
   if (!row || !k) return;
   if (k === 'kode') { const v = el.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); if (v !== el.value) el.value = v; }
+  if (/^kota/.test(k)) { // tulisan sama dengan kota di daftar = pakai ejaan daftar
+    const hit = (S.session.kota || []).find(c => c.toLowerCase() === el.value.trim().toLowerCase());
+    if (hit && hit !== el.value) el.value = hit;
+    if (hit || !el.value.trim()) mark(el, '');
+  }
   const ref = row.dataset.id, p = S.list.find(x => refOf(x) === ref), t = Object.assign({}, S.tkPending.get(ref) || tk(p));
   t[k] = el.value.trim();
   if (k === 'status') {
@@ -2116,6 +2136,11 @@ function init() {
   $$('.lock-sw').forEach(el => el.addEventListener('change', onLockToggle));
   $('#nscSave').onclick = onNscSave;
   $('#tkBox').addEventListener('input', onTiketInput);
+  $('#tkBox').addEventListener('change', e => { // keluar dari kotak kota: tandai bila bukan kota di daftar
+    const el = e.target;
+    if (!/^kota/.test(el.dataset.k || '')) return;
+    mark(el, el.value.trim() && !(S.session.kota || []).includes(el.value) ? 'Pilih kota dari daftar' : '');
+  });
   $('#tkQ').addEventListener('input', () => { TK_PG.page = 1; renderTiket(); });
   $('#tkFilters').addEventListener('change', e => { if (e.target.type === 'checkbox') { TK_PG.page = 1; renderTiket(); } });
   $('#tkBox').addEventListener('click', e => onPager(TK_PG, e, renderTiket, $('#tkBox')));
