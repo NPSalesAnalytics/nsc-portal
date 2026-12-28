@@ -390,14 +390,9 @@ dialog.pdlg{max-width:680px;padding:0;overflow:hidden}
 .tk-row .person{min-width:0}
 .tk-f{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
 #tkBox:not(.has-own) .own{display:none}
-#tkBox .tk-f{grid-template-columns:1fr 1.9fr 1fr 1.9fr 1fr}
-#tkBox.has-own .tk-f{grid-template-columns:1fr 1.9fr 1fr 1.9fr 1fr 1fr 1fr}
-.dt{display:flex;gap:4px;min-width:0}
-.tk-f .dt .input{padding:0 4px}
-.dt input[type=date]{flex:1.2;min-width:0}
-.dt input[type=time]{flex:1;min-width:0}
-.dt input::-webkit-calendar-picker-indicator{margin-left:2px}
-.dt .need{border-color:var(--warning);background:var(--warning-soft)} /* tanggal sudah diisi, jam belum */
+#tkBox .tk-f{grid-template-columns:1fr 1.45fr 1fr 1.45fr 1fr}
+#tkBox.has-own .tk-f{grid-template-columns:1fr 1.45fr 1fr 1.45fr 1fr 1fr 1fr}
+.tk-f input[type=datetime-local]{padding:0 4px;cursor:pointer}
 .tk-f label{display:flex;flex-direction:column;gap:3px;min-width:0}
 .tk-f small{font-size:11px;color:var(--muted);font-weight:600}
 .tk-f .input{height:34px;font-size:12.5px;padding:0 6px}
@@ -1398,8 +1393,8 @@ function tkRow(p, ro) {
   const ref = refOf(p), t = S.tkPending.get(ref) || tk(p), av = avatarOf(p.nama), n = S.session.nsc || {}, kota = S.session.kota || [], dis = ro ? ' disabled' : '';
   const sel = (k, list, ph) => `<select class="input" data-k="${k}"${dis}><option value="">${ph}</option>${list.concat(t[k] && !list.includes(t[k]) ? [t[k]] : [])
     .map(x => `<option${x === t[k] ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select>`;
-  const date = (k, j, lo, hi) => `<span class="dt"><input type="date" class="input" data-k="${k}" value="${esc(t[k] || '')}"${lo ? ` min="${lo}"` : ''}${hi ? ` max="${hi}"` : ''}${dis}>`
-    + `<input type="time" class="input${t[k] && !t[j] ? ' need' : ''}" data-k="${j}" value="${esc(t[j] || '')}" aria-label="Jam" title="Jam (wajib setelah tanggal diisi)"${dis}></span>`;
+  // satu kotak tanggal + jam (satu picker); disimpan tetap di dua kolom: tgl (yyyy-mm-dd) & jam (HH:mm)
+  const date = (k, j, lo, hi) => `<input type="datetime-local" class="input" data-k="${k}" data-j="${j}" value="${t[k] && t[j] ? esc(t[k] + 'T' + t[j]) : ''}"${lo ? ` min="${lo}T00:00"` : ''}${hi ? ` max="${hi}T23:59"` : ''}${dis}>`;
   const txt = (k, extra) => `<input class="input" data-k="${k}" value="${esc(t[k] || '')}" autocomplete="off"${extra}${dis}>`;
   const f = (label, ctl, cls = '') => `<label${cls}><small>${label}</small>${ctl}</label>`;
   const city = k => `<button type="button" class="input combo-btn${t[k] ? '' : ' ph'}" data-k="${k}" value="${esc(t[k] || '')}" aria-haspopup="listbox" aria-expanded="false"${dis}>${esc(t[k] || (kota.length ? 'Pilih kota' : 'Daftar kota kosong'))}</button>`; // klik: panel cari + daftar kota
@@ -1442,7 +1437,7 @@ function onTiketInput(e) {
   if (k === 'kode') { const v = el.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); if (v !== el.value) el.value = v; }
   const ref = row.dataset.id, p = S.list.find(x => refOf(x) === ref), t = Object.assign({}, S.tkPending.get(ref) || tk(p));
   t[k] = el.value.trim();
-  if (/^(tgl|jam)/.test(k)) { const dt = el.closest('.dt'), [d, j] = $$('input', dt); j.classList.toggle('need', !!d.value && !j.value); if (k.startsWith('tgl') && d.value && !j.value) j.focus(); } // tanggal terisi: lanjut isi jam
+  if (el.dataset.j) [t[k], t[el.dataset.j]] = el.value ? el.value.split('T') : ['', '']; // datetime-local -> tgl + jam
   if (k === 'status') {
     row.classList.toggle('own', t.status === 'Beli sendiri');
     $('#tkBox').classList.toggle('has-own', !!$('#tkBox .tk-row.own'));
@@ -2214,6 +2209,7 @@ function init() {
   $$('.lock-sw').forEach(el => el.addEventListener('change', onLockToggle));
   $('#nscSave').onclick = onNscSave;
   $('#tkBox').addEventListener('input', onTiketInput);
+  $('#tkBox').addEventListener('click', e => { if (e.target.type === 'datetime-local') try { e.target.showPicker(); } catch (x) {} }); // klik di mana saja: picker langsung terbuka
   $('#tkBox').addEventListener('click', e => { const b = e.target.closest('.combo-btn'); if (b) PK.btn === b ? closePick() : openPick(b, S.session.kota || [], 'Cari kota…'); });
   $('#pickQ').addEventListener('input', () => { PK.i = 0; renderPick(); });
   $('#pickQ').addEventListener('keydown', onPickKey);
