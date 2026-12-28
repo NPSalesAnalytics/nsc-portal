@@ -393,6 +393,13 @@ dialog.pdlg{max-width:680px;padding:0;overflow:hidden}
 #tkBox .tk-f{grid-template-columns:1fr 1.45fr 1fr 1.45fr 1fr}
 #tkBox.has-own .tk-f{grid-template-columns:1fr 1.45fr 1fr 1.45fr 1fr 1fr 1fr}
 .tk-f input[type=datetime-local]{padding:0 4px;cursor:pointer}
+/* tampilan tanggal-jam format Indonesia di atas kotak bawaan (yang bisa AM/PM sesuai bahasa perangkat) */
+.dtw{position:relative;display:block;min-width:0}
+.dtw input{width:100%;color:transparent}
+.dtw input::-webkit-datetime-edit{opacity:0}
+.dtv{position:absolute;left:7px;right:24px;top:50%;transform:translateY(-50%);pointer-events:none;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dtv.ph{color:#94A3B8}
+.dtw input:disabled + .dtv{color:var(--muted)}
 .tk-f label{display:flex;flex-direction:column;gap:3px;min-width:0}
 .tk-f small{font-size:11px;color:var(--muted);font-weight:600}
 .tk-f .input{height:34px;font-size:12.5px;padding:0 6px}
@@ -1386,6 +1393,8 @@ const TK_HEAD = ['Berangkat dari', 'Tgl & jam berangkat', 'Pulang ke', 'Tgl & ja
 const tiketLengkap = t => !!(t.kotaBerangkat && t.tglBerangkat && t.jamBerangkat && t.kotaPulang && t.tglPulang && t.jamPulang && t.status && (t.status !== 'Beli sendiri' || (t.maskapai && t.kode)));
 const addDays = (ymd, n) => { const d = new Date(ymd + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const dmy = ymd => ymd.split('-').reverse().join('/');
+/** '2027-02-13T17:00' -> '13/02/2027 17.00' (format Indonesia, 24 jam; kotak bawaan browser ikut bahasa perangkat). */
+const dtTxt = v => v ? dmy(v.slice(0, 10)) + ' ' + v.slice(11, 16).replace(':', '.') : 'Pilih tanggal & jam';
 /** Halaman dikunci Super Admin: user lain hanya melihat (server juga menolak). */
 const pageLocked = k => !S.session.isAdmin && !!(S.session.locks || {})[k];
 
@@ -1394,7 +1403,9 @@ function tkRow(p, ro) {
   const sel = (k, list, ph) => `<select class="input" data-k="${k}"${dis}><option value="">${ph}</option>${list.concat(t[k] && !list.includes(t[k]) ? [t[k]] : [])
     .map(x => `<option${x === t[k] ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select>`;
   // satu kotak tanggal + jam (satu picker); disimpan tetap di dua kolom: tgl (yyyy-mm-dd) & jam (HH:mm)
-  const date = (k, j, lo, hi) => `<input type="datetime-local" class="input" data-k="${k}" data-j="${j}" value="${t[k] && t[j] ? esc(t[k] + 'T' + t[j]) : ''}"${lo ? ` min="${lo}T00:00"` : ''}${hi ? ` max="${hi}T23:59"` : ''}${dis}>`;
+  const date = (k, j, lo, hi) => { const v = t[k] && t[j] ? t[k] + 'T' + t[j] : '';
+    return `<span class="dtw"><input type="datetime-local" class="input" data-k="${k}" data-j="${j}" value="${esc(v)}"${lo ? ` min="${lo}T00:00"` : ''}${hi ? ` max="${hi}T23:59"` : ''}${dis}>`
+      + `<span class="dtv${v ? '' : ' ph'}" aria-hidden="true">${esc(dtTxt(v))}</span></span>`; };
   const txt = (k, extra) => `<input class="input" data-k="${k}" value="${esc(t[k] || '')}" autocomplete="off"${extra}${dis}>`;
   const f = (label, ctl, cls = '') => `<label${cls}><small>${label}</small>${ctl}</label>`;
   const city = k => `<button type="button" class="input combo-btn${t[k] ? '' : ' ph'}" data-k="${k}" value="${esc(t[k] || '')}" aria-haspopup="listbox" aria-expanded="false"${dis}>${esc(t[k] || (kota.length ? 'Pilih kota' : 'Daftar kota kosong'))}</button>`; // klik: panel cari + daftar kota
@@ -1437,7 +1448,11 @@ function onTiketInput(e) {
   if (k === 'kode') { const v = el.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); if (v !== el.value) el.value = v; }
   const ref = row.dataset.id, p = S.list.find(x => refOf(x) === ref), t = Object.assign({}, S.tkPending.get(ref) || tk(p));
   t[k] = el.value.trim();
-  if (el.dataset.j) [t[k], t[el.dataset.j]] = el.value ? el.value.split('T') : ['', '']; // datetime-local -> tgl + jam
+  if (el.dataset.j) { // datetime-local -> tgl + jam; teks tampilan format Indonesia
+    [t[k], t[el.dataset.j]] = el.value ? el.value.split('T') : ['', ''];
+    el.nextElementSibling.textContent = dtTxt(el.value);
+    el.nextElementSibling.classList.toggle('ph', !el.value);
+  }
   if (k === 'status') {
     row.classList.toggle('own', t.status === 'Beli sendiri');
     $('#tkBox').classList.toggle('has-own', !!$('#tkBox .tk-row.own'));
