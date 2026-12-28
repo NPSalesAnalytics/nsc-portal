@@ -392,14 +392,23 @@ dialog.pdlg{max-width:680px;padding:0;overflow:hidden}
 #tkBox:not(.has-own) .own{display:none}
 #tkBox .tk-f{grid-template-columns:1fr 1.45fr 1fr 1.45fr 1fr}
 #tkBox.has-own .tk-f{grid-template-columns:1fr 1.45fr 1fr 1.45fr 1fr 1fr 1fr}
-.tk-f input[type=datetime-local]{padding:0 4px;cursor:pointer}
-/* tampilan tanggal-jam format Indonesia di atas kotak bawaan (yang bisa AM/PM sesuai bahasa perangkat) */
-.dtw{position:relative;display:block;min-width:0}
-.dtw input{width:100%;color:transparent}
-.dtw input::-webkit-datetime-edit{opacity:0}
-.dtv{position:absolute;left:7px;right:24px;top:50%;transform:translateY(-50%);pointer-events:none;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.dtv.ph{color:#94A3B8}
-.dtw input:disabled + .dtv{color:var(--muted)}
+/* pilih tanggal + jam (24 jam): tombol berikon kalender, panel #dtp */
+.combo-btn.dt-btn{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%2364748B' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' viewBox='0 0 24 24'%3E%3Crect x='3' y='4' width='18' height='18' rx='2'/%3E%3Cline x1='16' y1='2' x2='16' y2='6'/%3E%3Cline x1='8' y1='2' x2='8' y2='6'/%3E%3Cline x1='3' y1='10' x2='21' y2='10'/%3E%3C/svg%3E")}
+.dtp{width:288px;padding:12px}
+.dtp-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.dtp-head b{font-size:14px}
+.dtp-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center}
+.dtp-grid small{font-size:11px;font-weight:600;color:var(--muted);padding:4px 0}
+.dtp-grid button{height:34px;border:0;border-radius:8px;background:none;font:inherit;font-size:13px;cursor:pointer;color:var(--text)}
+.dtp-grid button:hover:not(:disabled){background:#F1F4F9}
+.dtp-grid button.today{font-weight:700;color:var(--primary)}
+.dtp-grid button.sel{background:var(--primary);color:#fff;font-weight:600}
+.dtp-grid button:disabled{color:#CBD5E1;cursor:default}
+.dtp-time{display:flex;align-items:center;gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid var(--border)}
+.dtp-time span{font-size:13px;font-weight:600;flex:1}
+.dtp-time .input{width:76px;height:36px}
+.dtp-foot{display:flex;justify-content:space-between;margin-top:12px}
+.dtp-foot .btn:disabled{opacity:.5;cursor:default}
 .tk-f label{display:flex;flex-direction:column;gap:3px;min-width:0}
 .tk-f small{font-size:11px;color:var(--muted);font-weight:600}
 .tk-f .input{height:34px;font-size:12.5px;padding:0 6px}
@@ -644,6 +653,12 @@ dialog.pdlg{max-width:680px;padding:0;overflow:hidden}
           <div class="pick" id="pick" hidden>
             <div class="pick-search"><i data-ic="search"></i><input id="pickQ" autocomplete="off" aria-label="Cari" aria-controls="pickList"></div>
             <div class="pick-list" id="pickList" role="listbox"></div>
+          </div>
+          <div class="pick dtp" id="dtp" hidden role="dialog" aria-label="Pilih tanggal dan jam">
+            <div class="dtp-head"><button type="button" class="btn btn-sm btn-icon" data-m="-1" aria-label="Bulan sebelumnya"><i data-ic="chevronLeft"></i></button><b id="dtpTitle"></b><button type="button" class="btn btn-sm btn-icon" data-m="1" aria-label="Bulan berikutnya"><i data-ic="chevronRight"></i></button></div>
+            <div class="dtp-grid" id="dtpGrid"></div>
+            <div class="dtp-time"><span>Jam</span><select class="input" id="dtpH" aria-label="Jam"></select><b>:</b><select class="input" id="dtpM" aria-label="Menit"></select></div>
+            <div class="dtp-foot"><button type="button" class="btn btn-sm" id="dtpClear">Hapus</button><button type="button" class="btn btn-sm btn-primary" id="dtpOk">Pilih</button></div>
           </div>
           <datalist id="maskapaiList"><option>Garuda Indonesia</option><option>Citilink</option><option>Lion Air</option><option>Batik Air</option><option>Super Air Jet</option><option>Sriwijaya Air</option><option>AirAsia</option><option>Wings Air</option><option>TransNusa</option><option>Pelita Air</option></datalist>
           <div class="sz-save" id="tkSaveBar" hidden role="status">
@@ -1403,9 +1418,8 @@ function tkRow(p, ro) {
   const sel = (k, list, ph) => `<select class="input" data-k="${k}"${dis}><option value="">${ph}</option>${list.concat(t[k] && !list.includes(t[k]) ? [t[k]] : [])
     .map(x => `<option${x === t[k] ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select>`;
   // satu kotak tanggal + jam (satu picker); disimpan tetap di dua kolom: tgl (yyyy-mm-dd) & jam (HH:mm)
-  const date = (k, j, lo, hi) => { const v = t[k] && t[j] ? t[k] + 'T' + t[j] : '';
-    return `<span class="dtw"><input type="datetime-local" class="input" data-k="${k}" data-j="${j}" value="${esc(v)}"${lo ? ` min="${lo}T00:00"` : ''}${hi ? ` max="${hi}T23:59"` : ''}${dis}>`
-      + `<span class="dtv${v ? '' : ' ph'}" aria-hidden="true">${esc(dtTxt(v))}</span></span>`; };
+  const date = (k, j, lo, hi) => { const v = t[k] && t[j] ? t[k] + 'T' + t[j] : ''; // klik: kalender + jam 24 jam (#dtp)
+    return `<button type="button" class="input combo-btn dt-btn${v ? '' : ' ph'}" data-k="${k}" data-j="${j}" value="${esc(v)}" data-min="${lo || ''}" data-max="${hi || ''}" aria-haspopup="dialog" aria-expanded="false"${dis}>${esc(dtTxt(v))}</button>`; };
   const txt = (k, extra) => `<input class="input" data-k="${k}" value="${esc(t[k] || '')}" autocomplete="off"${extra}${dis}>`;
   const f = (label, ctl, cls = '') => `<label${cls}><small>${label}</small>${ctl}</label>`;
   const city = k => `<button type="button" class="input combo-btn${t[k] ? '' : ' ph'}" data-k="${k}" value="${esc(t[k] || '')}" aria-haspopup="listbox" aria-expanded="false"${dis}>${esc(t[k] || (kota.length ? 'Pilih kota' : 'Daftar kota kosong'))}</button>`; // klik: panel cari + daftar kota
@@ -1420,7 +1434,7 @@ function renderTiket() {
   if (!S.session) return;
   const ro = pageLocked('tiket'), n = S.session.nsc || {};
   $('#view-tiket .page-lock').hidden = !ro;
-  closePick();
+  closePick(); closeDtp();
   const f = syncFilters($('#tkFilters'), TK_FILTERS, $('#tkQ')), items = S.list.filter(p => match(p, f, [], TK_FILTERS));
   const done = items.filter(p => tiketLengkap(tk(p))).length, cnt = s => items.filter(p => (tk(p).status || '') === s).length;
   $('#tkDone').textContent = done;
@@ -1448,10 +1462,10 @@ function onTiketInput(e) {
   if (k === 'kode') { const v = el.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); if (v !== el.value) el.value = v; }
   const ref = row.dataset.id, p = S.list.find(x => refOf(x) === ref), t = Object.assign({}, S.tkPending.get(ref) || tk(p));
   t[k] = el.value.trim();
-  if (el.dataset.j) { // datetime-local -> tgl + jam; teks tampilan format Indonesia
+  if (el.dataset.j) { // 'yyyy-mm-ddTHH:mm' -> tgl + jam; teks tampilan format Indonesia
     [t[k], t[el.dataset.j]] = el.value ? el.value.split('T') : ['', ''];
-    el.nextElementSibling.textContent = dtTxt(el.value);
-    el.nextElementSibling.classList.toggle('ph', !el.value);
+    el.textContent = dtTxt(el.value);
+    el.classList.toggle('ph', !el.value);
   }
   if (k === 'status') {
     row.classList.toggle('own', t.status === 'Beli sendiri');
@@ -1516,10 +1530,12 @@ function renderPick() {
   const on = $('#pickList .pick-opt.on');
   if (on) on.scrollIntoView({ block: 'nearest' });
 }
-function placePick() {
-  const el = $('#pick'), z = el.getBoundingClientRect().width / el.offsetWidth || 1; // html{zoom:.8} di desktop: ukuran layar / z = px CSS
-  const b = PK.btn.getBoundingClientRect(), r = { left: b.left / z, top: b.top / z, bottom: b.bottom / z, width: b.width / z }, W = innerWidth / z, H = innerHeight / z;
-  el.style.minWidth = Math.max(220, r.width) + 'px';
+const placePick = () => placeAt($('#pick'), PK.btn, 220);
+/** Panel melayang tepat di bawah (atau di atas) tombolnya. */
+function placeAt(el, btn, minW) {
+  const z = el.getBoundingClientRect().width / el.offsetWidth || 1; // html{zoom:.8} di desktop: ukuran layar / z = px CSS
+  const b = btn.getBoundingClientRect(), r = { left: b.left / z, top: b.top / z, bottom: b.bottom / z, width: b.width / z }, W = innerWidth / z, H = innerHeight / z;
+  if (minW) el.style.minWidth = Math.max(minW, r.width) + 'px';
   const h = el.offsetHeight, up = H - r.bottom < h + 8 && r.top > h + 8; // tidak muat di bawah: buka ke atas
   el.style.left = Math.max(8, Math.min(r.left, W - el.offsetWidth - 8)) + 'px';
   el.style.top = (up ? r.top - h - 4 : r.bottom + 4) + 'px';
@@ -1546,6 +1562,53 @@ function onPickKey(e) {
   else if (e.key === 'Enter') { e.preventDefault(); choosePick(PK.i); }
   else if (e.key === 'Escape') { e.preventDefault(); closePick(true); }
   else if (e.key === 'Tab') closePick();
+}
+
+// ================= Pilih tanggal + jam (24 jam, bahasa Indonesia) =================
+// Tombol .dt-btn menyimpan 'yyyy-mm-ddTHH:mm' di .value lalu memicu event input (sama seperti pilihan kota).
+const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+const DP = { btn: null, y: 0, m: 0, d: '' };
+const two = n => String(n).padStart(2, '0');
+function openDtp(btn) {
+  closePick(); closeDtp();
+  const v = btn.value, base = v || btn.dataset.min || new Date().toISOString();
+  Object.assign(DP, { btn, d: v.slice(0, 10), y: +base.slice(0, 4), m: +base.slice(5, 7) - 1 });
+  $('#dtpH').value = v.slice(11, 13);
+  $('#dtpM').value = v.slice(14, 16);
+  btn.setAttribute('aria-expanded', 'true');
+  $('#dtp').hidden = false;
+  renderDtp();
+  placeAt($('#dtp'), btn);
+}
+function renderDtp() {
+  const { y, m } = DP, lo = DP.btn.dataset.min, hi = DP.btn.dataset.max, today = new Date().toISOString().slice(0, 10);
+  const skip = (new Date(Date.UTC(y, m, 1)).getUTCDay() + 6) % 7, n = new Date(Date.UTC(y, m + 1, 0)).getUTCDate(); // minggu mulai Senin
+  $('#dtpTitle').textContent = BULAN[m] + ' ' + y;
+  $('#dtpGrid').innerHTML = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'].map(h => `<small>${h}</small>`).join('') + '<span></span>'.repeat(skip)
+    + Array.from({ length: n }, (_, i) => { const d = `${y}-${two(m + 1)}-${two(i + 1)}`, off = (lo && d < lo) || (hi && d > hi);
+      return `<button type="button" data-d="${d}" class="${d === DP.d ? 'sel' : ''}${d === today ? ' today' : ''}"${off ? ' disabled' : ''}>${i + 1}</button>`; }).join('');
+  $('#dtpOk').disabled = !(DP.d && $('#dtpH').value && $('#dtpM').value);
+}
+function closeDtp(focus) {
+  if (!DP.btn) return;
+  const b = DP.btn;
+  DP.btn = null;
+  $('#dtp').hidden = true;
+  b.setAttribute('aria-expanded', 'false');
+  if (focus) b.focus();
+}
+function setDtp(v) {
+  const b = DP.btn;
+  b.value = v;
+  closeDtp(true);
+  b.dispatchEvent(new Event('input', { bubbles: true }));
+}
+function onDtpClick(e) {
+  const nav = e.target.closest('[data-m]'), day = e.target.closest('[data-d]');
+  if (nav) { DP.m += +nav.dataset.m; if (DP.m < 0) { DP.m = 11; DP.y--; } else if (DP.m > 11) { DP.m = 0; DP.y++; } renderDtp(); }
+  else if (day) { DP.d = day.dataset.d; renderDtp(); if (!$('#dtpH').value) $('#dtpH').focus(); }
+  else if (e.target.id === 'dtpOk') setDtp(`${DP.d}T${$('#dtpH').value}:${$('#dtpM').value}`);
+  else if (e.target.id === 'dtpClear') setDtp('');
 }
 
 async function onSizeChart(e) {
@@ -2224,15 +2287,22 @@ function init() {
   $$('.lock-sw').forEach(el => el.addEventListener('change', onLockToggle));
   $('#nscSave').onclick = onNscSave;
   $('#tkBox').addEventListener('input', onTiketInput);
-  $('#tkBox').addEventListener('click', e => { if (e.target.type === 'datetime-local') try { e.target.showPicker(); } catch (x) {} }); // klik di mana saja: picker langsung terbuka
-  $('#tkBox').addEventListener('click', e => { const b = e.target.closest('.combo-btn'); if (b) PK.btn === b ? closePick() : openPick(b, S.session.kota || [], 'Cari kota…'); });
+  $('#tkBox').addEventListener('click', e => { const b = e.target.closest('.combo-btn');
+    if (b && b.classList.contains('dt-btn')) DP.btn === b ? closeDtp() : openDtp(b);
+    else if (b) PK.btn === b ? closePick() : openPick(b, S.session.kota || [], 'Cari kota…'); });
+  $('#dtpH').innerHTML = '<option value="">--</option>' + Array.from({ length: 24 }, (_, i) => `<option>${two(i)}</option>`).join('');
+  $('#dtpM').innerHTML = '<option value="">--</option>' + Array.from({ length: 60 }, (_, i) => `<option>${two(i)}</option>`).join('');
+  $('#dtp').addEventListener('click', e => { e.stopPropagation(); onDtpClick(e); }); // kalender digambar ulang: klik jangan dianggap 'di luar panel'
+  $('#dtp').addEventListener('change', renderDtp);
+  $('#dtp').addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); closeDtp(true); } });
+  document.addEventListener('click', e => { if (DP.btn && !e.target.closest('#dtp') && e.target.closest('.dt-btn') !== DP.btn) closeDtp(); });
   $('#pickQ').addEventListener('input', () => { PK.i = 0; renderPick(); });
   $('#pickQ').addEventListener('keydown', onPickKey);
   $('#pickList').addEventListener('mousedown', e => e.preventDefault()); // fokus tetap di kotak cari
   $('#pickList').addEventListener('click', e => { const o = e.target.closest('.pick-opt'); if (o) choosePick(+o.dataset.i); });
   document.addEventListener('click', e => { if (PK.btn && !e.target.closest('#pick') && e.target.closest('.combo-btn') !== PK.btn) closePick(); });
-  addEventListener('scroll', () => PK.btn && placePick(), true);
-  addEventListener('resize', () => PK.btn && placePick());
+  addEventListener('scroll', () => { if (PK.btn) placePick(); if (DP.btn) placeAt($('#dtp'), DP.btn); }, true);
+  addEventListener('resize', () => { if (PK.btn) placePick(); if (DP.btn) placeAt($('#dtp'), DP.btn); });
   $('#tkQ').addEventListener('input', () => { TK_PG.page = 1; renderTiket(); });
   $('#tkFilters').addEventListener('change', e => { if (e.target.type === 'checkbox') { TK_PG.page = 1; renderTiket(); } });
   $('#tkBox').addEventListener('click', e => onPager(TK_PG, e, renderTiket, $('#tkBox')));
