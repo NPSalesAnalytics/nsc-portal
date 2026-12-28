@@ -379,8 +379,10 @@ dialog.pdlg{max-width:680px;padding:0;overflow:hidden}
 .page-lock + .card{margin-top:0}
 .tk-nsc{margin:12px 2px;font-size:13px}
 .tk-nsc[hidden] + .card{margin-top:16px}
-.tk-row{display:grid;grid-template-columns:minmax(170px,1.1fr) minmax(0,5fr);gap:6px 14px;align-items:center;padding:10px 20px;border-bottom:1px solid var(--border)}
-.tk-row:last-child{border-bottom:0}
+.tk-row,.tk-head{display:grid;grid-template-columns:minmax(170px,1.1fr) minmax(0,5fr);gap:6px 14px;align-items:center;padding:10px 20px;border-bottom:1px solid var(--border)}
+.tk-head{padding-top:12px;padding-bottom:12px;background:#F8FAFC;border-radius:var(--r-card) var(--r-card) 0 0;font-size:12px;font-weight:600;color:var(--muted)}
+.tk-f small{display:none} /* desktop: judul kolom di baris header */
+.tk-row + .pager{border-top:0}
 .tk-row.changed{background:#F5F7FE}
 .tk-row.bad{background:#FFF7F7}
 .tk-row .person{min-width:0}
@@ -442,6 +444,8 @@ dialog.pdlg{max-width:680px;padding:0;overflow:hidden}
   .sz-row select{width:104px}
   .tk-row{grid-template-columns:minmax(0,1fr);padding:12px 14px}
   .tk-f{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .tk-head{display:none}
+  .tk-f small{display:block}
   .tk-row:not(.own) .own{display:none}
   .tk-row .err{grid-column:1}
 }
@@ -1194,19 +1198,29 @@ function renderTable() {
   $('#stTotal').textContent = items.length;
   $('#stL').textContent = items.filter(p => p.gender === 'Laki-laki').length;
   $('#stP').textContent = items.filter(p => p.gender === 'Perempuan').length;
-  const pages = Math.max(1, Math.ceil(items.length / PG.size));
-  PG.page = Math.min(Math.max(1, PG.page), pages);
-  const from = (PG.page - 1) * PG.size;
-  let html = table(items.slice(from, from + PG.size), filtered);
-  if (items.length) {
-    const sizes = [10, 50, 100].map(n => `<button type="button" data-size="${n}" class="${n === PG.size ? 'on' : ''}" aria-pressed="${n === PG.size}">${n}</button>`).join('');
-    html += `<div class="pager"><span>Tampilkan</span><div class="segbtn" role="group" aria-label="Jumlah per halaman">${sizes}</div>
-      <div class="grow">Menampilkan <b>${from + 1}–${Math.min(items.length, from + PG.size)}</b> dari <b>${items.length}</b> peserta</div>
-      <div class="pg"><button type="button" class="btn btn-sm btn-icon" data-page="-1" aria-label="Halaman sebelumnya"${PG.page <= 1 ? ' disabled' : ''}>${ic('chevronLeft')}</button>
-      <span>Hal <b>${PG.page}</b> / ${pages}</span>
-      <button type="button" class="btn btn-sm btn-icon" data-page="1" aria-label="Halaman berikutnya"${PG.page >= pages ? ' disabled' : ''}>${ic('chevronRight')}</button></div></div>`;
-  }
-  $('#homeBox').innerHTML = html;
+  const [rows, nav] = paged(PG, items);
+  $('#homeBox').innerHTML = table(rows, filtered) + nav;
+}
+
+/** Potong items sesuai halaman pg = { page, size }; kembalikan [isi halaman, baris pager 10/50/100]. */
+function paged(pg, items) {
+  const pages = Math.max(1, Math.ceil(items.length / pg.size));
+  pg.page = Math.min(Math.max(1, pg.page), pages);
+  const from = (pg.page - 1) * pg.size;
+  if (!items.length) return [[], ''];
+  const sizes = [10, 50, 100].map(n => `<button type="button" data-size="${n}" class="${n === pg.size ? 'on' : ''}" aria-pressed="${n === pg.size}">${n}</button>`).join('');
+  return [items.slice(from, from + pg.size), `<div class="pager"><span>Tampilkan</span><div class="segbtn" role="group" aria-label="Jumlah per halaman">${sizes}</div>
+    <div class="grow">Menampilkan <b>${from + 1}–${Math.min(items.length, from + pg.size)}</b> dari <b>${items.length}</b> peserta</div>
+    <div class="pg"><button type="button" class="btn btn-sm btn-icon" data-page="-1" aria-label="Halaman sebelumnya"${pg.page <= 1 ? ' disabled' : ''}>${ic('chevronLeft')}</button>
+    <span>Hal <b>${pg.page}</b> / ${pages}</span>
+    <button type="button" class="btn btn-sm btn-icon" data-page="1" aria-label="Halaman berikutnya"${pg.page >= pages ? ' disabled' : ''}>${ic('chevronRight')}</button></div></div>`];
+}
+/** Klik tombol pager di box: ganti jumlah per halaman / pindah halaman. true = klik sudah ditangani. */
+function onPager(pg, e, render, box) {
+  const sz = e.target.closest('[data-size]'), step = e.target.closest('[data-page]');
+  if (sz) { pg.size = +sz.dataset.size; pg.page = 1; render(); }
+  else if (step) { pg.page += +step.dataset.page; render(); box.closest('.card').scrollIntoView({ block: 'start' }); }
+  return !!(sz || step);
 }
 
 /** ASM hanya melihat dan menambah; saat data dikunci hanya Super Admin (server juga menolak). */
@@ -1326,6 +1340,8 @@ async function onNscSave() {
 const TK_KEYS = ['kotaBerangkat', 'tglBerangkat', 'kotaPulang', 'tglPulang', 'status', 'maskapai', 'kode'];
 const TK_STATUS = ['Dibelikan panitia', 'Beli sendiri'], TK_SLACK = 3; // sama dengan TIKET_SLACK di Validasi.js
 const tk = p => p.tiket || {};
+const TK_PG = { page: 1, size: 10 };
+const TK_HEAD = ['Berangkat dari', 'Tgl berangkat', 'Pulang ke', 'Tgl pulang', 'Status tiket', 'Maskapai', 'Kode booking'];
 /** Sama dengan tiketLengkap di Validasi.js. */
 const tiketLengkap = t => !!(t.kotaBerangkat && t.tglBerangkat && t.kotaPulang && t.tglPulang && t.status && (t.status !== 'Beli sendiri' || (t.maskapai && t.kode)));
 const addDays = (ymd, n) => { const d = new Date(ymd + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
@@ -1363,7 +1379,9 @@ function renderTiket() {
   $('#tkCount').textContent = a + ' kriteria';
   $('#tkNsc').hidden = !n.start;
   if (n.start) $('#tkNsc').innerHTML = `${ic('calendar')} NSC <b>${dmy(n.start)}</b> s/d <b>${dmy(n.end)}</b>. Berangkat paling awal ${dmy(addDays(n.start, -TK_SLACK))}, pulang paling lambat ${dmy(addDays(n.end, TK_SLACK))}.`;
-  $('#tkBox').innerHTML = items.map(p => tkRow(p, ro)).join('') || `<div class="empty">${S.list.length ? 'Tidak ada peserta yang cocok dengan pencarian / filter.' : 'Belum ada peserta.'}</div>`;
+  const [rows, nav] = paged(TK_PG, items);
+  $('#tkBox').innerHTML = rows.length ? `<div class="tk-head"><span>Peserta</span><div class="tk-f">${TK_HEAD.map(h => `<span>${h}</span>`).join('')}</div></div>`
+    + rows.map(p => tkRow(p, ro)).join('') + nav : `<div class="empty">${S.list.length ? 'Tidak ada peserta yang cocok dengan pencarian / filter.' : 'Belum ada peserta.'}</div>`;
   renderTkBar();
 }
 const renderTkBar = () => { $('#tkSaveBar').hidden = !S.tkPending.size; $('#tkPendN').textContent = S.tkPending.size; };
@@ -1459,9 +1477,7 @@ function table(items, q) {
 }
 
 function onHomeClick(e) {
-  const sz = e.target.closest('[data-size]'), pg = e.target.closest('[data-page]');
-  if (sz) { PG.size = +sz.dataset.size; PG.page = 1; renderTable(); }
-  else if (pg) { PG.page += +pg.dataset.page; renderTable(); $('#homeBox').closest('.card').scrollIntoView({ block: 'start' }); }
+  if (onPager(PG, e, renderTable, $('#homeBox'))) return;
   const tr = e.target.closest('[data-id]');
   if (!tr || e.target.closest('a')) return; // Lihat KTP: buka link saja
   const p = S.list.find(x => refOf(x) === tr.dataset.id), act = e.target.closest('[data-act]');
@@ -2089,8 +2105,9 @@ function init() {
   $$('.lock-sw').forEach(el => el.addEventListener('change', onLockToggle));
   $('#nscSave').onclick = onNscSave;
   $('#tkBox').addEventListener('input', onTiketInput);
-  $('#tkQ').addEventListener('input', renderTiket);
-  $('#tkFilters').addEventListener('change', e => { if (e.target.type === 'checkbox') renderTiket(); });
+  $('#tkQ').addEventListener('input', () => { TK_PG.page = 1; renderTiket(); });
+  $('#tkFilters').addEventListener('change', e => { if (e.target.type === 'checkbox') { TK_PG.page = 1; renderTiket(); } });
+  $('#tkBox').addEventListener('click', e => onPager(TK_PG, e, renderTiket, $('#tkBox')));
   $('#tkReset').onclick = () => { $('#tkQ').value = ''; $$('#tkFilters input[type=checkbox]').forEach(i => { i.checked = false; }); renderTiket(); };
   $('#tkCancel').onclick = () => { S.tkPending.clear(); renderTiket(); };
   $('#tkSave').onclick = onTiketSave;
