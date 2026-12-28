@@ -1425,8 +1425,8 @@ function tkRow(p, ro) {
   const city = k => `<button type="button" class="input combo-btn${t[k] ? '' : ' ph'}" data-k="${k}" value="${esc(t[k] || '')}" aria-haspopup="listbox" aria-expanded="false"${dis}>${esc(t[k] || (kota.length ? 'Pilih kota' : 'Daftar kota kosong'))}</button>`; // klik: panel cari + daftar kota
   return `<div class="tk-row${S.tkPending.has(ref) ? ' changed' : ''}${t.status === 'Beli sendiri' ? ' own' : ''}" data-id="${esc(ref)}">
     <div class="person"><span class="avatar" style="background:${av.bg};color:${av.fg}">${esc(av.txt)}</span><div><b>${esc(p.nama)}</b><small>${esc(p.depot)} · ${esc(p.jabatan)}</small></div></div>
-    <div class="tk-f">${f('Berangkat dari', city('kotaBerangkat'))}${f('Tgl & jam berangkat', date('tglBerangkat', 'jamBerangkat', n.start && addDays(n.start, -TK_SLACK), n.start))}
-      ${f('Pulang ke', city('kotaPulang'))}${f('Tgl & jam pulang', date('tglPulang', 'jamPulang', n.end, n.end && addDays(n.end, TK_SLACK)))}
+    <div class="tk-f">${f('Berangkat dari', city('kotaBerangkat'))}${f('Tgl & jam berangkat', date('tglBerangkat', 'jamBerangkat', n.start && addDays(n.start, -TK_SLACK), n.end))}
+      ${f('Pulang ke', city('kotaPulang'))}${f('Tgl & jam pulang', date('tglPulang', 'jamPulang', n.start, n.end && addDays(n.end, TK_SLACK)))}
       ${f('Status tiket', sel('status', TK_STATUS, '— Pilih —'))}${f('Maskapai', txt('maskapai', ' list="maskapaiList"'), ' class="own"')}${f('Kode booking', txt('kode', ' maxlength="10"'), ' class="own"')}</div>
     <div class="err" role="alert"></div></div>`;
 }
@@ -1446,7 +1446,7 @@ function renderTiket() {
   $('#tkActive').hidden = !a;
   $('#tkCount').textContent = a + ' kriteria';
   $('#tkNsc').hidden = !n.start;
-  if (n.start) $('#tkNsc').innerHTML = `${ic('calendar')} NSC <b>${dmy(n.start)}</b> s/d <b>${dmy(n.end)}</b>. Berangkat paling awal ${dmy(addDays(n.start, -TK_SLACK))}, pulang paling lambat ${dmy(addDays(n.end, TK_SLACK))}.`;
+  if (n.start) $('#tkNsc').innerHTML = `${ic('calendar')} NSC <b>${dmy(n.start)}</b> s/d <b>${dmy(n.end)}</b>. Berangkat ${dmy(addDays(n.start, -TK_SLACK))} s/d ${dmy(n.end)}, pulang ${dmy(n.start)} s/d ${dmy(addDays(n.end, TK_SLACK))}.`;
   const [rows, nav] = paged(TK_PG, items);
   const own = p => (S.tkPending.get(refOf(p)) || tk(p)).status === 'Beli sendiri';
   $('#tkBox').classList.toggle('has-own', rows.some(own)); // kolom Maskapai & Kode booking muncul bila ada yang beli sendiri
