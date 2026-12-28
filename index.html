@@ -129,7 +129,7 @@ input[type=file].input{padding:7px 10px}
 .input:hover{border-color:#C3CAD8}
 .input:focus{border-color:var(--primary);box-shadow:var(--ring);outline:none}
 .input.invalid{border-color:var(--danger);background:#FFFBFB}
-select.input,summary.input,.input.combo{appearance:none;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%2364748B' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' viewBox='0 0 24 24'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E") right 10px center/16px no-repeat;padding-right:32px}
+select.input,summary.input,.combo-btn{appearance:none;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%2364748B' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' viewBox='0 0 24 24'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E") right 10px center/16px no-repeat;padding-right:32px}
 .addon{display:flex;align-items:stretch}
 .addon .cc{width:54px;flex:none;text-align:center;font:inherit;padding:0 4px;border:1px solid var(--border-strong);border-right:0;border-radius:var(--r) 0 0 var(--r);background:#F8FAFC;color:var(--text-2);font-size:13px;font-weight:500}
 .addon .input{border-radius:0 var(--r) var(--r) 0}
@@ -394,8 +394,23 @@ dialog.pdlg{max-width:680px;padding:0;overflow:hidden}
 .tk-f label{display:flex;flex-direction:column;gap:3px;min-width:0}
 .tk-f small{font-size:11px;color:var(--muted);font-weight:600}
 .tk-f .input{height:34px;font-size:12.5px;padding:0 6px}
-.input.combo::-webkit-calendar-picker-indicator{opacity:0;cursor:pointer} /* panah sendiri, area klik daftar tetap */
-.tk-f select.input,.tk-f .combo{padding-right:22px;background-position:right 4px center;background-size:14px}
+.combo-btn{display:block;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;font:inherit;color:var(--text)}
+.combo-btn.ph{color:#94A3B8}
+.combo-btn:disabled{cursor:default;background-color:#F8FAFC}
+/* panel pilihan dengan kotak cari di atas (satu panel untuk semua baris) */
+.pick{position:fixed;z-index:60;min-width:220px;max-width:calc(100vw / var(--zoom) - 16px);background:#fff;border:1px solid var(--border);border-radius:12px;box-shadow:0 12px 32px rgba(15,23,42,.16);overflow:hidden}
+.pick-search:focus-within{background:#FAFBFF}
+.pick-search{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--border)}
+.pick-search .ic{width:16px;height:16px;color:var(--muted);flex:none}
+.pick-search input{border:0;outline:none;box-shadow:none;padding:0;font:inherit;font-size:13.5px;width:100%;background:none;min-width:0}
+.pick-list{max-height:248px;overflow:auto;padding:6px}
+.pick-opt{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border-radius:8px;font-size:13.5px;cursor:pointer}
+.pick-opt.on{background:#F1F4F9}
+.pick-opt.sel{color:var(--primary);font-weight:600}
+.pick-opt .ic{width:15px;height:15px;flex:none}
+.pick-opt.clear{color:var(--muted)}
+.pick-none{padding:14px;color:var(--muted);font-size:13px;text-align:center}
+.tk-f select.input,.tk-f .combo-btn{padding-right:22px;background-position:right 4px center;background-size:14px}
 .tk-row:not(.own) .own{visibility:hidden}
 .tk-row .err{grid-column:2}
 .tk-row .err:empty{display:none}
@@ -617,7 +632,10 @@ dialog.pdlg{max-width:680px;padding:0;overflow:hidden}
             </div>
             <div id="tkBox"></div>
           </div>
-          <datalist id="kotaList"></datalist>
+          <div class="pick" id="pick" hidden>
+            <div class="pick-search"><i data-ic="search"></i><input id="pickQ" autocomplete="off" aria-label="Cari" aria-controls="pickList"></div>
+            <div class="pick-list" id="pickList" role="listbox"></div>
+          </div>
           <datalist id="maskapaiList"><option>Garuda Indonesia</option><option>Citilink</option><option>Lion Air</option><option>Batik Air</option><option>Super Air Jet</option><option>Sriwijaya Air</option><option>AirAsia</option><option>Wings Air</option><option>TransNusa</option><option>Pelita Air</option></datalist>
           <div class="sz-save" id="tkSaveBar" hidden role="status">
             <span><b id="tkPendN">0</b> peserta belum disimpan</span>
@@ -1376,7 +1394,7 @@ function tkRow(p, ro) {
   const date = (k, lo, hi) => `<input type="date" class="input" data-k="${k}" value="${esc(t[k] || '')}"${lo ? ` min="${lo}"` : ''}${hi ? ` max="${hi}"` : ''}${dis}>`;
   const txt = (k, extra) => `<input class="input" data-k="${k}" value="${esc(t[k] || '')}" autocomplete="off"${extra}${dis}>`;
   const f = (label, ctl, cls = '') => `<label${cls}><small>${label}</small>${ctl}</label>`;
-  const city = k => `<input class="input combo" data-k="${k}" list="kotaList" value="${esc(t[k] || '')}" autocomplete="off" placeholder="${kota.length ? 'Ketik / pilih kota' : 'Daftar kota kosong'}"${dis}>`; // ketik untuk mencari, atau pilih dari daftar
+  const city = k => `<button type="button" class="input combo-btn${t[k] ? '' : ' ph'}" data-k="${k}" value="${esc(t[k] || '')}" aria-haspopup="listbox" aria-expanded="false"${dis}>${esc(t[k] || (kota.length ? 'Pilih kota' : 'Daftar kota kosong'))}</button>`; // klik: panel cari + daftar kota
   return `<div class="tk-row${S.tkPending.has(ref) ? ' changed' : ''}${t.status === 'Beli sendiri' ? ' own' : ''}" data-id="${esc(ref)}">
     <div class="person"><span class="avatar" style="background:${av.bg};color:${av.fg}">${esc(av.txt)}</span><div><b>${esc(p.nama)}</b><small>${esc(p.depot)} · ${esc(p.jabatan)}</small></div></div>
     <div class="tk-f">${f('Berangkat dari', city('kotaBerangkat'))}${f('Tgl berangkat', date('tglBerangkat', n.start && addDays(n.start, -TK_SLACK), n.start))}
@@ -1388,7 +1406,7 @@ function renderTiket() {
   if (!S.session) return;
   const ro = pageLocked('tiket'), n = S.session.nsc || {};
   $('#view-tiket .page-lock').hidden = !ro;
-  $('#kotaList').innerHTML = (S.session.kota || []).map(k => `<option value="${esc(k)}">`).join('');
+  closePick();
   const f = syncFilters($('#tkFilters'), TK_FILTERS, $('#tkQ')), items = S.list.filter(p => match(p, f, [], TK_FILTERS));
   const done = items.filter(p => tiketLengkap(tk(p))).length, cnt = s => items.filter(p => (tk(p).status || '') === s).length;
   $('#tkDone').textContent = done;
@@ -1414,11 +1432,6 @@ function onTiketInput(e) {
   const el = e.target, row = el.closest('.tk-row'), k = el.dataset.k;
   if (!row || !k) return;
   if (k === 'kode') { const v = el.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); if (v !== el.value) el.value = v; }
-  if (/^kota/.test(k)) { // tulisan sama dengan kota di daftar = pakai ejaan daftar
-    const hit = (S.session.kota || []).find(c => c.toLowerCase() === el.value.trim().toLowerCase());
-    if (hit && hit !== el.value) el.value = hit;
-    if (hit || !el.value.trim()) mark(el, '');
-  }
   const ref = row.dataset.id, p = S.list.find(x => refOf(x) === ref), t = Object.assign({}, S.tkPending.get(ref) || tk(p));
   t[k] = el.value.trim();
   if (k === 'status') {
@@ -1458,6 +1471,62 @@ async function onTiketSave() {
     else toast(`Data tiket ${r.saved} peserta tersimpan`, 'success');
     renderTiket();
   } catch (x) { toast(msgOf(x), 'error'); } finally { busy(btn, false); }
+}
+
+// ================= Pilihan dengan kotak cari (kota) =================
+// Satu panel dipakai semua tombol .combo-btn; tombol menyimpan nilainya di .value lalu memicu event input.
+const PK = { btn: null, list: [], items: [], i: 0 };
+function openPick(btn, list, ph) {
+  closePick();
+  Object.assign(PK, { btn, list, i: -1 });
+  btn.setAttribute('aria-expanded', 'true');
+  $('#pickQ').value = '';
+  $('#pickQ').placeholder = ph;
+  $('#pick').hidden = false;
+  renderPick();
+  placePick();
+  $('#pickQ').focus({ preventScroll: true });
+}
+function renderPick() {
+  const q = $('#pickQ').value.trim().toLowerCase(), cur = PK.btn.value;
+  PK.items = (cur && !q ? [''] : []).concat(PK.list.filter(x => x.toLowerCase().includes(q))); // '' = kosongkan pilihan
+  if (PK.i < 0) PK.i = Math.max(0, PK.items.indexOf(cur));
+  PK.i = Math.min(PK.i, PK.items.length - 1);
+  $('#pickList').innerHTML = PK.items.map((x, i) => `<div class="pick-opt${x ? '' : ' clear'}${x && x === cur ? ' sel' : ''}${i === PK.i ? ' on' : ''}" role="option" data-i="${i}" aria-selected="${x === cur}">
+    <span>${x ? esc(x) : 'Kosongkan pilihan'}</span>${x && x === cur ? ic('check') : ''}</div>`).join('') || '<div class="pick-none">Kota tidak ditemukan</div>';
+  const on = $('#pickList .pick-opt.on');
+  if (on) on.scrollIntoView({ block: 'nearest' });
+}
+function placePick() {
+  const el = $('#pick'), z = el.getBoundingClientRect().width / el.offsetWidth || 1; // html{zoom:.8} di desktop: ukuran layar / z = px CSS
+  const b = PK.btn.getBoundingClientRect(), r = { left: b.left / z, top: b.top / z, bottom: b.bottom / z, width: b.width / z }, W = innerWidth / z, H = innerHeight / z;
+  el.style.minWidth = Math.max(220, r.width) + 'px';
+  const h = el.offsetHeight, up = H - r.bottom < h + 8 && r.top > h + 8; // tidak muat di bawah: buka ke atas
+  el.style.left = Math.max(8, Math.min(r.left, W - el.offsetWidth - 8)) + 'px';
+  el.style.top = (up ? r.top - h - 4 : r.bottom + 4) + 'px';
+}
+function closePick(focus) {
+  if (!PK.btn) return;
+  const b = PK.btn;
+  PK.btn = null;
+  $('#pick').hidden = true;
+  b.setAttribute('aria-expanded', 'false');
+  if (focus) b.focus();
+}
+function choosePick(i) {
+  const x = PK.items[i], b = PK.btn;
+  if (x === undefined || !b) return;
+  b.value = x;
+  b.textContent = x || 'Pilih kota';
+  b.classList.toggle('ph', !x);
+  closePick(true);
+  b.dispatchEvent(new Event('input', { bubbles: true }));
+}
+function onPickKey(e) {
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); PK.i = Math.max(0, Math.min(PK.items.length - 1, PK.i + (e.key === 'ArrowDown' ? 1 : -1))); renderPick(); }
+  else if (e.key === 'Enter') { e.preventDefault(); choosePick(PK.i); }
+  else if (e.key === 'Escape') { e.preventDefault(); closePick(true); }
+  else if (e.key === 'Tab') closePick();
 }
 
 async function onSizeChart(e) {
@@ -2136,11 +2205,14 @@ function init() {
   $$('.lock-sw').forEach(el => el.addEventListener('change', onLockToggle));
   $('#nscSave').onclick = onNscSave;
   $('#tkBox').addEventListener('input', onTiketInput);
-  $('#tkBox').addEventListener('change', e => { // keluar dari kotak kota: tandai bila bukan kota di daftar
-    const el = e.target;
-    if (!/^kota/.test(el.dataset.k || '')) return;
-    mark(el, el.value.trim() && !(S.session.kota || []).includes(el.value) ? 'Pilih kota dari daftar' : '');
-  });
+  $('#tkBox').addEventListener('click', e => { const b = e.target.closest('.combo-btn'); if (b) PK.btn === b ? closePick() : openPick(b, S.session.kota || [], 'Cari kota…'); });
+  $('#pickQ').addEventListener('input', () => { PK.i = 0; renderPick(); });
+  $('#pickQ').addEventListener('keydown', onPickKey);
+  $('#pickList').addEventListener('mousedown', e => e.preventDefault()); // fokus tetap di kotak cari
+  $('#pickList').addEventListener('click', e => { const o = e.target.closest('.pick-opt'); if (o) choosePick(+o.dataset.i); });
+  document.addEventListener('click', e => { if (PK.btn && !e.target.closest('#pick') && e.target.closest('.combo-btn') !== PK.btn) closePick(); });
+  addEventListener('scroll', () => PK.btn && placePick(), true);
+  addEventListener('resize', () => PK.btn && placePick());
   $('#tkQ').addEventListener('input', () => { TK_PG.page = 1; renderTiket(); });
   $('#tkFilters').addEventListener('change', e => { if (e.target.type === 'checkbox') { TK_PG.page = 1; renderTiket(); } });
   $('#tkBox').addEventListener('click', e => onPager(TK_PG, e, renderTiket, $('#tkBox')));
