@@ -390,8 +390,8 @@ dialog.pdlg{max-width:680px;padding:0;overflow:hidden}
 .tk-row .person{min-width:0}
 .tk-f{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
 #tkBox:not(.has-own) .own{display:none}
-#tkBox .tk-f{grid-template-columns:1fr 1.45fr 1fr 1.45fr 1fr}
-#tkBox.has-own .tk-f{grid-template-columns:1fr 1.45fr 1fr 1.45fr 1fr 1fr 1fr}
+#tkBox .tk-f{grid-template-columns:.85fr 1fr 1.45fr 1fr 1.45fr 1fr}
+#tkBox.has-own .tk-f{grid-template-columns:.85fr 1fr 1.45fr 1fr 1.45fr 1fr 1fr 1fr}
 /* pilih tanggal + jam (24 jam): tombol berikon kalender, panel #dtp */
 .combo-btn.dt-btn{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%2364748B' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' viewBox='0 0 24 24'%3E%3Crect x='3' y='4' width='18' height='18' rx='2'/%3E%3Cline x1='16' y1='2' x2='16' y2='6'/%3E%3Cline x1='8' y1='2' x2='8' y2='6'/%3E%3Cline x1='3' y1='10' x2='21' y2='10'/%3E%3C/svg%3E")}
 .dtp{width:288px;padding:12px}
@@ -482,6 +482,7 @@ dialog.pdlg{max-width:680px;padding:0;overflow:hidden}
   .sz-row select,.sz-head > span:last-child{width:104px}
   .tk-row{grid-template-columns:minmax(0,1fr);padding:12px 14px}
   #tkBox .tk-f,#tkBox.has-own .tk-f{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #tkBox .tk-f > label:first-child{grid-column:1/-1} /* transportasi satu baris: berangkat/pulang tetap berpasangan */
   .tk-head{display:none}
   .tk-f small{display:block}
   .tk-row:not(.own) .own{display:none}
@@ -1399,13 +1400,15 @@ async function onNscSave() {
 }
 
 // ================= Data tiket =================
-const TK_KEYS = ['kotaBerangkat', 'tglBerangkat', 'kotaPulang', 'tglPulang', 'status', 'maskapai', 'kode', 'jamBerangkat', 'jamPulang'];
+const TK_KEYS = ['kotaBerangkat', 'tglBerangkat', 'kotaPulang', 'tglPulang', 'status', 'maskapai', 'kode', 'jamBerangkat', 'jamPulang', 'transport'];
+const TK_TRANSPORT = ['Pesawat', 'Mobil', 'Kapal', 'Lainnya']; // kosong = Pesawat (default), sama dengan Validasi.js
 const TK_STATUS = ['Dibelikan panitia', 'Beli sendiri'], TK_SLACK = 3; // sama dengan TIKET_SLACK di Validasi.js
 const tk = p => p.tiket || {};
 const TK_PG = { page: 1, size: 10 };
-const TK_HEAD = ['Berangkat dari', 'Tgl & jam berangkat', 'Pulang ke', 'Tgl & jam pulang', 'Status tiket', 'Maskapai', 'Kode booking'];
+const TK_HEAD = ['Transportasi', 'Berangkat dari', 'Tgl & jam berangkat', 'Pulang ke', 'Tgl & jam pulang', 'Status tiket', 'Maskapai', 'Kode booking'];
 /** Sama dengan tiketLengkap di Validasi.js. */
-const tiketLengkap = t => !!(t.kotaBerangkat && t.tglBerangkat && t.jamBerangkat && t.kotaPulang && t.tglPulang && t.jamPulang && t.status && (t.status !== 'Beli sendiri' || (t.maskapai && t.kode)));
+const tkOwn = t => t.status === 'Beli sendiri' && (t.transport || 'Pesawat') === 'Pesawat'; // = tiketOwn: maskapai & kode booking
+const tiketLengkap = t => !!(t.kotaBerangkat && t.tglBerangkat && t.jamBerangkat && t.kotaPulang && t.tglPulang && t.jamPulang && t.status && (!tkOwn(t) || (t.maskapai && t.kode)));
 const addDays = (ymd, n) => { const d = new Date(ymd + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const dmy = ymd => ymd.split('-').reverse().join('/');
 /** '2027-02-13T17:00' -> '13/02/2027 17.00' (format Indonesia, 24 jam; kotak bawaan browser ikut bahasa perangkat). */
@@ -1423,9 +1426,9 @@ function tkRow(p, ro) {
   const txt = (k, extra) => `<input class="input" data-k="${k}" value="${esc(t[k] || '')}" autocomplete="off"${extra}${dis}>`;
   const f = (label, ctl, cls = '') => `<label${cls}><small>${label}</small>${ctl}</label>`;
   const city = k => `<button type="button" class="input combo-btn${t[k] ? '' : ' ph'}" data-k="${k}" value="${esc(t[k] || '')}" aria-haspopup="listbox" aria-expanded="false"${dis}>${esc(t[k] || (kota.length ? 'Pilih kota' : 'Daftar kota kosong'))}</button>`; // klik: panel cari + daftar kota
-  return `<div class="tk-row${S.tkPending.has(ref) ? ' changed' : ''}${t.status === 'Beli sendiri' ? ' own' : ''}" data-id="${esc(ref)}">
+  return `<div class="tk-row${S.tkPending.has(ref) ? ' changed' : ''}${tkOwn(t) ? ' own' : ''}" data-id="${esc(ref)}">
     <div class="person"><span class="avatar" style="background:${av.bg};color:${av.fg}">${esc(av.txt)}</span><div><b>${esc(p.nama)}</b><small>${esc(p.depot)} · ${esc(p.jabatan)}</small></div></div>
-    <div class="tk-f">${f('Berangkat dari', city('kotaBerangkat'))}${f('Tgl & jam berangkat', date('tglBerangkat', 'jamBerangkat', n.start && addDays(n.start, -TK_SLACK), n.end))}
+    <div class="tk-f">${f('Transportasi', `<select class="input" data-k="transport"${dis}>${TK_TRANSPORT.map(x => `<option${x === (t.transport || 'Pesawat') ? ' selected' : ''}>${x}</option>`).join('')}</select>`)}${f('Berangkat dari', city('kotaBerangkat'))}${f('Tgl & jam berangkat', date('tglBerangkat', 'jamBerangkat', n.start && addDays(n.start, -TK_SLACK), n.end))}
       ${f('Pulang ke', city('kotaPulang'))}${f('Tgl & jam pulang', date('tglPulang', 'jamPulang', n.start, n.end && addDays(n.end, TK_SLACK)))}
       ${f('Status tiket', sel('status', TK_STATUS, '— Pilih —'))}${f('Maskapai', txt('maskapai', ' list="maskapaiList"'), ' class="own"')}${f('Kode booking', txt('kode', ' maxlength="10"'), ' class="own"')}</div>
     <div class="err" role="alert"></div></div>`;
@@ -1448,9 +1451,9 @@ function renderTiket() {
   $('#tkNsc').hidden = !n.start;
   if (n.start) $('#tkNsc').innerHTML = `${ic('calendar')} NSC <b>${dmy(n.start)}</b> s/d <b>${dmy(n.end)}</b>. Berangkat ${dmy(addDays(n.start, -TK_SLACK))} s/d ${dmy(n.end)}, pulang ${dmy(n.start)} s/d ${dmy(addDays(n.end, TK_SLACK))}.`;
   const [rows, nav] = paged(TK_PG, items);
-  const own = p => (S.tkPending.get(refOf(p)) || tk(p)).status === 'Beli sendiri';
+  const own = p => tkOwn(S.tkPending.get(refOf(p)) || tk(p));
   $('#tkBox').classList.toggle('has-own', rows.some(own)); // kolom Maskapai & Kode booking muncul bila ada yang beli sendiri
-  $('#tkBox').innerHTML = rows.length ? `<div class="tk-head"><span>Peserta</span><div class="tk-f">${TK_HEAD.map((h, i) => `<span${i > 4 ? ' class="own"' : ''}>${h}</span>`).join('')}</div></div>`
+  $('#tkBox').innerHTML = rows.length ? `<div class="tk-head"><span>Peserta</span><div class="tk-f">${TK_HEAD.map((h, i) => `<span${i > 5 ? ' class="own"' : ''}>${h}</span>`).join('')}</div></div>`
     + rows.map(p => tkRow(p, ro)).join('') + nav : `<div class="empty">${S.list.length ? 'Tidak ada peserta yang cocok dengan pencarian / filter.' : 'Belum ada peserta.'}</div>`;
   renderTkBar();
 }
@@ -1467,12 +1470,13 @@ function onTiketInput(e) {
     el.textContent = dtTxt(el.value);
     el.classList.toggle('ph', !el.value);
   }
-  if (k === 'status') {
-    row.classList.toggle('own', t.status === 'Beli sendiri');
+  if (k === 'status' || k === 'transport') {
+    row.classList.toggle('own', tkOwn(t));
     $('#tkBox').classList.toggle('has-own', !!$('#tkBox .tk-row.own'));
-    if (t.status !== 'Beli sendiri') { t.maskapai = t.kode = ''; $$('.own input', row).forEach(i => { i.value = ''; }); } // dibelikan panitia: tanpa maskapai & kode
+    if (!tkOwn(t)) { t.maskapai = t.kode = ''; $$('.own input', row).forEach(i => { i.value = ''; }); } // selain pesawat beli sendiri: tanpa maskapai & kode
   }
-  if (TK_KEYS.every(x => (t[x] || '') === (tk(p)[x] || ''))) S.tkPending.delete(ref); else S.tkPending.set(ref, t);
+  const nv = (o, x) => o[x] || (x === 'transport' ? 'Pesawat' : ''); // transport kosong = Pesawat
+  if (TK_KEYS.every(x => nv(t, x) === nv(tk(p), x))) S.tkPending.delete(ref); else S.tkPending.set(ref, t);
   row.classList.toggle('changed', S.tkPending.has(ref));
   row.classList.remove('bad');
   $('.err', row).innerHTML = '';
