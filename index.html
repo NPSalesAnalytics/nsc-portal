@@ -370,6 +370,9 @@ dialog.pdlg{max-width:680px;padding:0;overflow:hidden}
 .sz-save > span{margin-right:6px}
 .sz-row{display:flex;align-items:center;gap:12px;padding:10px 20px;border-bottom:1px solid var(--border)}
 .sz-row:last-child{border-bottom:0}
+.sz-head{background:#F8FAFC;border-radius:var(--r-card) var(--r-card) 0 0;font-size:12px;font-weight:600;color:var(--muted);padding-top:12px;padding-bottom:12px}
+.sz-head > span:last-child{width:130px;flex:none}
+.sz-row + .pager{border-top:0}
 .sz-row .person{flex:1;min-width:0}
 .sz-row select{width:130px;flex:none}
 .page-lock{display:flex;align-items:center;gap:12px;padding:14px 18px;margin-bottom:16px;background:var(--warning-soft);border-color:#FBE3B8;font-size:13.5px}
@@ -386,7 +389,9 @@ dialog.pdlg{max-width:680px;padding:0;overflow:hidden}
 .tk-row.changed{background:#F5F7FE}
 .tk-row.bad{background:#FFF7F7}
 .tk-row .person{min-width:0}
-.tk-f{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
+.tk-f{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+#tkBox:not(.has-own) .own{display:none}
+#tkBox.has-own .tk-f{grid-template-columns:repeat(7,minmax(0,1fr))}
 .tk-f label{display:flex;flex-direction:column;gap:3px;min-width:0}
 .tk-f small{font-size:11px;color:var(--muted);font-weight:600}
 .tk-f .input{height:34px;font-size:12.5px;padding:0 6px}
@@ -441,9 +446,9 @@ dialog.pdlg{max-width:680px;padding:0;overflow:hidden}
   .sz-ref-img{min-height:300px}
   .sz-save{left:12px;right:12px;bottom:12px;padding-left:14px}
   .sz-save > span{flex:1}
-  .sz-row select{width:104px}
+  .sz-row select,.sz-head > span:last-child{width:104px}
   .tk-row{grid-template-columns:minmax(0,1fr);padding:12px 14px}
-  .tk-f{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .tk-f,#tkBox.has-own .tk-f{grid-template-columns:repeat(2,minmax(0,1fr))}
   .tk-head{display:none}
   .tk-f small{display:block}
   .tk-row:not(.own) .own{display:none}
@@ -1228,6 +1233,7 @@ const canEdit = () => S.session.isAdmin || (!S.session.locked && !/^asm$/i.test(
 
 // ================= Ukuran baju =================
 const UKURAN = ['S', 'M', 'L', 'XL', 'XXL', 'XXXL'];
+const SZ_PG = { page: 1, size: 10 };
 /** Gambar referensi diambil lewat server sekali per gambar, lalu disimpan di memori. Klik gambar / tombol = perbesar. */
 function renderSizeImg(box, none) {
   const id = (S.session && S.session.sizeImg) || '';
@@ -1263,12 +1269,13 @@ function renderUkuran() {
   $('#szActive').hidden = !n;
   $('#szCount').textContent = n + ' kriteria';
   const opts = u => '<option value="">— Pilih —</option>' + UKURAN.map(x => `<option${x === u ? ' selected' : ''}>${x}</option>`).join('');
-  $('#szBox').innerHTML = items.map(p => {
+  const [rows, nav] = paged(SZ_PG, items);
+  $('#szBox').innerHTML = rows.length ? '<div class="sz-row sz-head"><span class="person">Peserta</span><span>Ukuran Baju</span></div>' + rows.map(p => {
     const av = avatarOf(p.nama), ref = refOf(p), pend = S.szPending.has(ref);
     return `<div class="sz-row${pend ? ' changed' : ''}" data-id="${esc(ref)}">
       <div class="person"><span class="avatar" style="background:${av.bg};color:${av.fg}">${esc(av.txt)}</span><div><b>${esc(p.nama)}</b><small>${esc(p.depot)} · ${esc(p.jabatan)}</small></div></div>
       <select class="input" aria-label="Ukuran baju ${esc(p.nama)}"${ro ? ' disabled' : ''}>${opts(pend ? S.szPending.get(ref) : p.ukuran)}</select></div>`;
-  }).join('') || `<div class="empty">${S.list.length ? 'Tidak ada peserta yang cocok dengan pencarian / filter.' : 'Belum ada peserta.'}</div>`;
+  }).join('') + nav : `<div class="empty">${S.list.length ? 'Tidak ada peserta yang cocok dengan pencarian / filter.' : 'Belum ada peserta.'}</div>`;
   renderSzBar();
 }
 const renderSzBar = () => { $('#szSaveBar').hidden = !S.szPending.size; $('#szPendN').textContent = S.szPending.size; };
@@ -1380,7 +1387,9 @@ function renderTiket() {
   $('#tkNsc').hidden = !n.start;
   if (n.start) $('#tkNsc').innerHTML = `${ic('calendar')} NSC <b>${dmy(n.start)}</b> s/d <b>${dmy(n.end)}</b>. Berangkat paling awal ${dmy(addDays(n.start, -TK_SLACK))}, pulang paling lambat ${dmy(addDays(n.end, TK_SLACK))}.`;
   const [rows, nav] = paged(TK_PG, items);
-  $('#tkBox').innerHTML = rows.length ? `<div class="tk-head"><span>Peserta</span><div class="tk-f">${TK_HEAD.map(h => `<span>${h}</span>`).join('')}</div></div>`
+  const own = p => (S.tkPending.get(refOf(p)) || tk(p)).status === 'Beli sendiri';
+  $('#tkBox').classList.toggle('has-own', rows.some(own)); // kolom Maskapai & Kode booking muncul bila ada yang beli sendiri
+  $('#tkBox').innerHTML = rows.length ? `<div class="tk-head"><span>Peserta</span><div class="tk-f">${TK_HEAD.map((h, i) => `<span${i > 4 ? ' class="own"' : ''}>${h}</span>`).join('')}</div></div>`
     + rows.map(p => tkRow(p, ro)).join('') + nav : `<div class="empty">${S.list.length ? 'Tidak ada peserta yang cocok dengan pencarian / filter.' : 'Belum ada peserta.'}</div>`;
   renderTkBar();
 }
@@ -1394,6 +1403,7 @@ function onTiketInput(e) {
   t[k] = el.value.trim();
   if (k === 'status') {
     row.classList.toggle('own', t.status === 'Beli sendiri');
+    $('#tkBox').classList.toggle('has-own', !!$('#tkBox .tk-row.own'));
     if (t.status !== 'Beli sendiri') { t.maskapai = t.kode = ''; $$('.own input', row).forEach(i => { i.value = ''; }); } // dibelikan panitia: tanpa maskapai & kode
   }
   if (TK_KEYS.every(x => (t[x] || '') === (tk(p)[x] || ''))) S.tkPending.delete(ref); else S.tkPending.set(ref, t);
@@ -2085,9 +2095,10 @@ function init() {
   $('#refresh').onclick = loadList;
   $('#homeBox').addEventListener('click', onHomeClick);
   $('#szBox').addEventListener('change', onUkuranPick);
-  $('#szQ').addEventListener('input', renderUkuran);
-  $('#szFilters').addEventListener('change', e => { if (e.target.type === 'checkbox') renderUkuran(); });
-  $('#szReset').onclick = () => { $('#szQ').value = ''; $$('#szFilters input[type=checkbox]').forEach(i => { i.checked = false; }); renderUkuran(); };
+  $('#szQ').addEventListener('input', () => { SZ_PG.page = 1; renderUkuran(); });
+  $('#szFilters').addEventListener('change', e => { if (e.target.type === 'checkbox') { SZ_PG.page = 1; renderUkuran(); } });
+  $('#szBox').addEventListener('click', e => onPager(SZ_PG, e, renderUkuran, $('#szBox')));
+  $('#szReset').onclick = () => { SZ_PG.page = 1; $('#szQ').value = ''; $$('#szFilters input[type=checkbox]').forEach(i => { i.checked = false; }); renderUkuran(); };
   $('#szSave').onclick = onUkuranSave;
   // kotak kode negara: + dan angka saja; isian nomor di sebelahnya ikut diperiksa ulang
   document.addEventListener('input', e => { const el = e.target; if (!el.classList || !el.classList.contains('cc')) return; el.value = '+' + el.value.replace(/\D/g, '').slice(0, 3); el.nextElementSibling.dispatchEvent(new Event('input', { bubbles: true })); });
@@ -2108,7 +2119,7 @@ function init() {
   $('#tkQ').addEventListener('input', () => { TK_PG.page = 1; renderTiket(); });
   $('#tkFilters').addEventListener('change', e => { if (e.target.type === 'checkbox') { TK_PG.page = 1; renderTiket(); } });
   $('#tkBox').addEventListener('click', e => onPager(TK_PG, e, renderTiket, $('#tkBox')));
-  $('#tkReset').onclick = () => { $('#tkQ').value = ''; $$('#tkFilters input[type=checkbox]').forEach(i => { i.checked = false; }); renderTiket(); };
+  $('#tkReset').onclick = () => { TK_PG.page = 1; $('#tkQ').value = ''; $$('#tkFilters input[type=checkbox]').forEach(i => { i.checked = false; }); renderTiket(); };
   $('#tkCancel').onclick = () => { S.tkPending.clear(); renderTiket(); };
   $('#tkSave').onclick = onTiketSave;
   $('#szUpBtn').onclick = () => $('#szUp').click();
